@@ -54,9 +54,14 @@ emails). Without those keys they fall back to a **demo bypass**.
 
 ## Live data (no mock data)
 
-The cockpit reads **only real data** from Vapi (`lib/vapi.ts`, server-side):
-calls are scoped to `VAPI_ASSISTANT_ID`, and the dashboard KPIs, 7-day volume
-chart, outcomes donut and monthly usage are computed from those calls. With no
+The cockpit reads **only real data** from Vapi (`lib/vapi.ts`, server-side).
+It is **multi-tenant**: each signed-in owner has one `businesses` row and their
+own Vapi assistant, created by the setup wizard (`/kurulum`,
+`lib/assistant-template.ts`). `resolveCockpit()` (`lib/business.ts`) decides
+which assistant a request may read — owners only their own, admins
+(`ADMIN_EMAILS`) without a business the house assistant (`VAPI_ASSISTANT_ID`).
+Never read Vapi data without going through it. Dashboard KPIs, 7-day volume,
+outcomes, quality score and "needs attention" flags come from those calls. With no
 Vapi key the pages show an empty "not connected" state — there is no demo data.
 Shared call types/labels live in `lib/calls.ts`; landing-page content
 (`DEMO_SCRIPT`, `USE_CASES`, `COMPARE`, example scenarios, `HOW_STEPS`) lives
