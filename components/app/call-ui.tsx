@@ -25,6 +25,49 @@ export function OutcomePill({ outcome, lang }: { outcome: Outcome; lang: "tr" | 
   );
 }
 
+const FLAG_LABEL = {
+  urgent: { tr: "Acil", en: "Urgent" },
+  complaint: { tr: "Şikâyet", en: "Complaint" },
+  wantsHuman: { tr: "Yetkili istiyor", en: "Wants a person" },
+} as const;
+
+/** 1–10 quality score from the post-call evaluation. */
+export function ScoreChip({ score }: { score?: number }) {
+  if (score === undefined) return null;
+  const tint = score >= 8 ? "var(--color-booked)" : score >= 5 ? "var(--color-voicemail)" : "var(--color-missed)";
+  return (
+    <span
+      title="AI quality score"
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums"
+      style={{ color: tint, background: `color-mix(in oklch, ${tint} 14%, transparent)` }}
+    >
+      <Icon name="star" className="h-2.5 w-2.5" />
+      {Math.round(score)}/10
+    </span>
+  );
+}
+
+/** Red chips for calls that need the owner's attention. */
+export function AttentionChips({ call, lang }: { call: Pick<CallRow, "flags">; lang: "tr" | "en" }) {
+  if (!call.flags) return null;
+  const on = (Object.keys(FLAG_LABEL) as (keyof typeof FLAG_LABEL)[]).filter((k) => call.flags![k]);
+  if (on.length === 0) return null;
+  return (
+    <>
+      {on.map((k) => (
+        <span
+          key={k}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
+          style={{ color: "var(--color-missed)", background: "color-mix(in oklch, var(--color-missed) 14%, transparent)" }}
+        >
+          <Icon name="alert-triangle" className="h-2.5 w-2.5" />
+          {FLAG_LABEL[k][lang]}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function TranscriptDrawer({
   call,
   onClose,
@@ -56,6 +99,12 @@ export function TranscriptDrawer({
           </button>
         </header>
 
+        {(call.score !== undefined || call.flags) && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2">
+            <ScoreChip score={call.score} />
+            <AttentionChips call={call} lang={lang} />
+          </div>
+        )}
         <div className="border-b border-border px-4 py-3">
           {call.recordingUrl ? (
             <audio controls preload="none" src={call.recordingUrl} className="h-9 w-full" />

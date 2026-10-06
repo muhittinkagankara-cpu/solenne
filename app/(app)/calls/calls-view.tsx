@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Waveform } from "@/components/app/waveform";
-import { OutcomePill, TranscriptDrawer, avatarInitials } from "@/components/app/call-ui";
+import { AttentionChips, OutcomePill, ScoreChip, TranscriptDrawer, avatarInitials } from "@/components/app/call-ui";
 import { useLang } from "@/components/i18n/language-provider";
-import { OUTCOME_KEYS, OUTCOME_LABEL, OUTCOME_TINT, type CallRow, type Outcome } from "@/lib/calls";
+import { OUTCOME_KEYS, OUTCOME_LABEL, OUTCOME_TINT, needsAttention, type CallRow, type Outcome } from "@/lib/calls";
 import { cn } from "@/lib/utils";
 
 /** The call log. `live` = Vapi is connected; otherwise the page shows a "not connected" state. */
@@ -19,7 +19,7 @@ export function CallsView({
   agentNames?: Record<string, string>;
 }) {
   const { lang, t } = useLang();
-  const [filter, setFilter] = useState<Outcome | "all">("all");
+  const [filter, setFilter] = useState<Outcome | "all" | "attention">("all");
   const [query, setQuery] = useState("");
   const [openCall, setOpenCall] = useState<CallRow | null>(null);
 
@@ -29,7 +29,8 @@ export function CallsView({
 
   const rows = useMemo(() => {
     let r = calls;
-    if (filter !== "all") r = r.filter((c) => c.outcome === filter);
+    if (filter === "attention") r = r.filter(needsAttention);
+    else if (filter !== "all") r = r.filter((c) => c.outcome === filter);
     if (query.trim()) {
       const q = query.toLowerCase();
       r = r.filter((c) => c.caller.toLowerCase().includes(q) || c.number.includes(q));
@@ -112,6 +113,13 @@ export function CallsView({
         >
           {L.all}
         </button>
+        <button
+          onClick={() => setFilter("attention")}
+          className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors", filter === "attention" ? "bg-violet-soft text-violet" : "text-muted-foreground hover:text-foreground")}
+        >
+          <Icon name="alert-triangle" className="h-3 w-3" style={{ color: "var(--color-missed)" }} />
+          {lang === "tr" ? "Dikkat" : "Attention"} ({calls.filter(needsAttention).length})
+        </button>
         {OUTCOME_KEYS.map((k) => (
           <button
             key={k}
@@ -160,7 +168,11 @@ export function CallsView({
                     <Waveform data={c.wave} width={32} height={16} color="var(--color-muted-foreground)" className="hidden lg:block" />
                     <span className="font-mono text-[12px] tabular-nums">{c.duration}</span>
                   </div>
-                  <OutcomePill outcome={c.outcome} lang={lang} />
+                  <span className="flex flex-wrap items-center gap-1">
+                    <OutcomePill outcome={c.outcome} lang={lang} />
+                    <ScoreChip score={c.score} />
+                    <AttentionChips call={c} lang={lang} />
+                  </span>
                 </button>
               </li>
             ))}

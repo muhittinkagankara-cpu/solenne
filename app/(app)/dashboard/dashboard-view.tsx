@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Waveform } from "@/components/app/waveform";
 import { AreaChart, Donut } from "@/components/app/charts";
-import { OutcomePill, TranscriptDrawer, avatarInitials, fmt } from "@/components/app/call-ui";
+import { AttentionChips, OutcomePill, ScoreChip, TranscriptDrawer, avatarInitials, fmt } from "@/components/app/call-ui";
 import { useLang } from "@/components/i18n/language-provider";
 import { OUTCOME_LABEL, OUTCOME_TINT, type CallRow, type Outcome } from "@/lib/calls";
 import type { AssistantInfo } from "@/lib/vapi";
@@ -19,6 +19,8 @@ export interface DashboardStats {
   costThisMonth: number;
   volume: { key: string; label: string; labelEn: string; value: number }[];
   outcomes: { key: Outcome; value: number }[];
+  /** average 1–10 quality score over the last 7 days, if any call was scored */
+  avgScore7d: number | null;
 }
 
 /** The voice cockpit. All figures come from Vapi; with Vapi missing it shows a "not connected" state. */
@@ -28,9 +30,12 @@ export function DashboardView({
   live,
   stats,
   assistant,
+  attention,
 }: {
   connected: boolean;
   recent: CallRow[];
+  /** calls flagged urgent / complaint / wants a person (last 7 days) */
+  attention: CallRow[];
   live: CallRow[];
   stats: DashboardStats;
   assistant: AssistantInfo | null;
@@ -62,7 +67,7 @@ export function DashboardView({
   const kpis = [
     { label: lang === "tr" ? "Arama · 7 gün" : "Calls · 7 days", value: String(stats.calls7d), icon: "phone-incoming" },
     { label: lang === "tr" ? "Ort. süre" : "Avg duration", value: fmt(stats.avgDurationSec), icon: "timer" },
-    { label: lang === "tr" ? "Kaçırılan · 7 gün" : "Missed · 7 days", value: String(stats.missed7d), icon: "phone-missed" },
+    { label: lang === "tr" ? "Ort. puan · 7 gün" : "Avg score · 7 days", value: stats.avgScore7d === null ? "—" : `${stats.avgScore7d.toFixed(1)}/10`, icon: "star" },
     { label: lang === "tr" ? "Dakika · bu ay" : "Minutes · this month", value: String(stats.minutesThisMonth), icon: "gauge" },
   ];
 
@@ -147,7 +152,10 @@ export function DashboardView({
                           <Waveform data={c.wave} width={40} height={18} color="var(--color-muted-foreground)" className="hidden md:block" />
                           <span className="font-mono text-[12px] tabular-nums">{c.duration}</span>
                         </div>
-                        <OutcomePill outcome={c.outcome} lang={lang} />
+                        <span className="flex flex-wrap items-center gap-1">
+                          <OutcomePill outcome={c.outcome} lang={lang} />
+                          <ScoreChip score={c.score} />
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -204,6 +212,36 @@ export function DashboardView({
 
         {/* ════════════════ RIGHT RAIL ════════════════ */}
         <aside className="space-y-3">
+          {/* Needs attention */}
+          <section className={cn("rounded-lg border bg-card/30", attention.length > 0 ? "border-missed/40" : "border-border")}>
+            <header className="flex items-center justify-between border-b border-border px-3 py-2">
+              <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
+                <Icon name="alert-triangle" className="h-3.5 w-3.5" style={{ color: attention.length > 0 ? "var(--color-missed)" : "var(--color-muted-foreground)" }} />
+                {lang === "tr" ? "Dikkat gerektiren" : "Needs attention"}
+              </h2>
+              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{attention.length}</span>
+            </header>
+            {attention.length === 0 ? (
+              <div className="grid place-items-center px-4 py-6 text-center text-[12px] text-muted-foreground">
+                {lang === "tr" ? "Son 7 günde acil, şikâyet ya da yetkili isteyen arama yok." : "No urgent, complaint or escalation calls in the last 7 days."}
+              </div>
+            ) : (
+              <ul className="divide-y divide-border/60">
+                {attention.slice(0, 6).map((c) => (
+                  <li key={c.id}>
+                    <button onClick={() => setOpenCall(c)} className="w-full px-3 py-2.5 text-left transition-colors hover:bg-card/70">
+                      <div className="flex items-center gap-1.5">
+                        <AttentionChips call={c} lang={lang} />
+                        <span className="ml-auto font-mono text-[10.5px] tabular-nums text-muted-foreground">{c.date} {c.time}</span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-foreground/90">{t(c.summary) || c.caller}</p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           {/* Live calls */}
           <section className="rounded-lg border border-violet/30 bg-card/30">
             <header className="flex items-center justify-between border-b border-border px-3 py-2">

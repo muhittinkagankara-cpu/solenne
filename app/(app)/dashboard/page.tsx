@@ -1,4 +1,4 @@
-import { LIVE_STATUSES, OUTCOME_KEYS } from "@/lib/calls";
+import { LIVE_STATUSES, OUTCOME_KEYS, needsAttention } from "@/lib/calls";
 import { resolveCockpit } from "@/lib/business";
 import { getVapiAssistant, getVapiCalls } from "@/lib/vapi";
 import { SetupPrompt } from "@/components/app/setup-prompt";
@@ -22,6 +22,7 @@ export default async function DashboardPage() {
 
   const last7 = rows.filter((c) => now.getTime() - Date.parse(c.startedAt) < 7 * DAY_MS);
   const answered = last7.filter((c) => c.durationSec > 0);
+  const scored = last7.filter((c) => c.score !== undefined);
   const avgSec = answered.length ? Math.round(answered.reduce((s, c) => s + c.durationSec, 0) / answered.length) : 0;
 
   const monthPrefix = dayKey(now).slice(0, 7);
@@ -46,6 +47,7 @@ export default async function DashboardPage() {
     costThisMonth: thisMonth.reduce((s, c) => s + (c.cost ?? 0), 0),
     volume,
     outcomes: OUTCOME_KEYS.map((key) => ({ key, value: last7.filter((c) => c.outcome === key).length })),
+    avgScore7d: scored.length ? scored.reduce((s, c) => s + (c.score ?? 0), 0) / scored.length : null,
   };
 
   return (
@@ -55,6 +57,7 @@ export default async function DashboardPage() {
       live={rows.filter((c) => LIVE_STATUSES.includes(c.status))}
       stats={stats}
       assistant={assistant}
+      attention={last7.filter(needsAttention)}
     />
   );
 }
