@@ -123,6 +123,11 @@ export const ANALYSIS_PLAN = {
         caller_name: { type: "string", description: "Arayanın adı (söylediyse)" },
         callback_number: { type: "string", description: "Geri dönüş numarası (söylediyse)" },
         request: { type: "string", description: "Talebin tek cümlelik özeti" },
+        unanswered_questions: {
+          type: "array",
+          items: { type: "string" },
+          description: "Asistanın cevabını bilmediği ya da 'ekibe ileteceğim' dediği sorular, arayanın sorduğu haliyle kısa cümleler olarak. Yoksa boş liste.",
+        },
       },
     },
   },
@@ -131,6 +136,17 @@ export const ANALYSIS_PLAN = {
     rubric: "NumericScale",
   },
 } as const;
+
+/**
+ * Where Vapi posts the end-of-call report (our /api/vapi/webhook, which sends
+ * attention alerts). Only set on a public https deployment with a secret.
+ */
+export function serverConfig(): Record<string, unknown> | undefined {
+  const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const secret = process.env.VAPI_WEBHOOK_SECRET;
+  if (!secret || !base.startsWith("https://")) return undefined;
+  return { url: `${base.replace(/\/$/, "")}/api/vapi/webhook`, headers: { "x-solenne-secret": secret } };
+}
 
 /** Full Vapi assistant config for a business. */
 export function buildAssistantConfig(a: SetupAnswers): Record<string, unknown> {
@@ -165,5 +181,6 @@ export function buildAssistantConfig(a: SetupAnswers): Record<string, unknown> {
     endCallFunctionEnabled: true,
     artifactPlan: { recordingEnabled: true },
     analysisPlan: ANALYSIS_PLAN,
+    ...(serverConfig() ? { server: serverConfig(), serverMessages: ["end-of-call-report"] } : {}),
   };
 }

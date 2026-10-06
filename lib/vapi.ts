@@ -145,6 +145,12 @@ function flagsOf(c: VapiCall): CallFlags {
   };
 }
 
+/** Questions the assistant couldn't answer, as extracted after the call. */
+function unansweredOf(c: VapiCall): string[] {
+  const v = c.analysis?.structuredData?.unanswered_questions;
+  return Array.isArray(v) ? v.filter((q): q is string => typeof q === "string" && q.trim().length > 0).map((q) => q.trim()) : [];
+}
+
 /** Deterministic mini-waveform so each call keeps the same shape between renders. */
 function waveFor(id: string): number[] {
   let h = 0;
@@ -197,6 +203,7 @@ function toRow(c: VapiCall): CallRow {
     cost: c.cost,
     score: scoreOf(c),
     flags: flagsOf(c),
+    unanswered: unansweredOf(c),
   };
 }
 
@@ -205,6 +212,19 @@ export async function getVapiCalls(assistantId: string, limit = 100): Promise<Ca
   const params = new URLSearchParams({ limit: String(limit), assistantId });
   const calls = await vapi<VapiCall[]>(`/call?${params}`, CALLS_TTL);
   return calls ? calls.map(toRow) : null;
+}
+
+/** One call, uncached (used by the webhook right after a call ends). */
+export async function getVapiCall(id: string): Promise<CallRow | null> {
+  const key = process.env.VAPI_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`${VAPI_API}/call/${id}`, { headers: headers(key), cache: "no-store" });
+    if (!res.ok) return null;
+    return toRow((await res.json()) as VapiCall);
+  } catch {
+    return null;
+  }
 }
 
 /** One assistant with its phone numbers — null when unavailable. */

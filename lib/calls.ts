@@ -67,6 +67,8 @@ export interface CallRow {
   score?: number;
   /** attention flags extracted after the call */
   flags?: CallFlags;
+  /** questions the assistant couldn't answer (knowledge gaps) */
+  unanswered?: string[];
 }
 
 export interface CallFlags {
