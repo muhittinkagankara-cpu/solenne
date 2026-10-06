@@ -1,9 +1,11 @@
-import type { CallRow, Outcome, Turn } from "@/lib/demo/data";
+import { connection } from "next/server";
+import type { CallRow, Outcome, Turn } from "@/lib/calls";
 
 /**
- * Vapi (https://docs.vapi.ai) — server-side helpers (never import from a client component). With VAPI_API_KEY in
- * .env.local the call log reads real calls; without it callers fall back to
- * demo data (these functions return null).
+ * Vapi (https://docs.vapi.ai) — server-side helpers (never import from a
+ * client component). With VAPI_API_KEY set, the cockpit reads real calls and
+ * the assistant from Vapi; without it these return null and pages show an
+ * empty "not connected" state.
  */
 const VAPI_API = "https://api.vapi.ai";
 
@@ -12,6 +14,8 @@ export const isVapiConfigured = Boolean(process.env.VAPI_API_KEY);
 async function vapi<T>(path: string): Promise<T | null> {
   const key = process.env.VAPI_API_KEY;
   if (!key) return null;
+  // Live data: render on every request instead of at build time.
+  await connection();
   try {
     const res = await fetch(`${VAPI_API}${path}`, {
       headers: { Authorization: `Bearer ${key}`, "User-Agent": "solenne-app" },
@@ -37,6 +41,8 @@ interface VapiMessage {
 interface VapiCall {
   id: string;
   type?: string;
+  status?: string;
+  cost?: number;
   assistantId?: string;
   createdAt: string;
   startedAt?: string;
@@ -51,12 +57,38 @@ interface VapiCall {
 interface VapiAssistant {
   id: string;
   name?: string;
+  firstMessage?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  voice?: { provider?: string; voiceId?: string };
+  transcriber?: { provider?: string; model?: string; language?: string };
+  model?: { provider?: string; model?: string; messages?: { role: string; content: string }[] };
+}
+interface VapiPhoneNumber {
+  id: string;
+  number?: string;
+  assistantId?: string;
+  status?: string;
+}
+
+/** The assistant as the cockpit shows it. */
+export interface AssistantInfo {
+  id: string;
+  name: string;
+  firstMessage: string;
+  voice: string;
+  language: string;
+  model: string;
+  prompt: string;
+  updatedAt?: string;
+  phoneNumbers: string[];
 }
 
 const TIME_ZONE = "Europe/Istanbul";
 
 function outcomeOf(c: VapiCall): Outcome {
   const r = c.endedReason ?? "";
+  if (c.status && c.status !== "ended") return "resolved";
   if (!c.startedAt || /did-not-answer|no-answer|busy|failed|error/.test(r)) return "missed";
   if (/voicemail/.test(r)) return "voicemail";
   if (/forwarded|transfer/.test(r)) return "transferred";
@@ -90,6 +122,7 @@ function toRow(c: VapiCall): CallRow {
     }));
 
   const isWeb = c.type === "webCall";
+  const at = new Date(c.startedAt ?? c.createdAt);
   const caller = c.customer?.name || c.customer?.number || (isWeb ? "Web" : "Unknown");
   const summary = c.analysis?.summary ?? "";
 
@@ -98,14 +131,12 @@ function toRow(c: VapiCall): CallRow {
     caller,
     number: c.customer?.number ?? (isWeb ? "web" : "—"),
     agentId: c.assistantId ?? "",
-    time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(
-      new Date(c.startedAt ?? c.createdAt),
-    ),
-    date: new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", timeZone: TIME_ZONE }).format(
-      new Date(c.startedAt ?? c.createdAt),
-    ),
+    startedAt: at.toISOString(),
+    time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(at),
+    date: new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", timeZone: TIME_ZONE }).format(at).replace(/\//g, "."),
     duration: formatDuration(durationSec),
     durationSec,
+    status: c.status ?? "ended",
     outcome: outcomeOf(c),
     sentiment: "neutral",
     wave: waveFor(c.id),
@@ -113,6 +144,7 @@ function toRow(c: VapiCall): CallRow {
     actions: [],
     transcript,
     recordingUrl: c.artifact?.recordingUrl ?? c.recordingUrl,
+    cost: c.cost,
   };
 }
 
@@ -132,4 +164,26 @@ export async function getVapiCalls(limit = 100): Promise<CallRow[] | null> {
 export async function getVapiAssistantNames(): Promise<Record<string, string>> {
   const list = await vapi<VapiAssistant[]>("/assistant");
   return Object.fromEntries((list ?? []).map((a) => [a.id, a.name ?? "—"]));
+}
+
+/** The configured assistant (VAPI_ASSISTANT_ID) with its phone numbers — null when unavailable. */
+export async function getVapiAssistant(): Promise<AssistantInfo | null> {
+  const id = process.env.VAPI_ASSISTANT_ID;
+  if (!id) return null;
+  const [a, numbers] = await Promise.all([
+    vapi<VapiAssistant>(`/assistant/${id}`),
+    vapi<VapiPhoneNumber[]>("/phone-number"),
+  ]);
+  if (!a) return null;
+  return {
+    id: a.id,
+    name: a.name ?? "—",
+    firstMessage: a.firstMessage ?? "",
+    voice: [a.voice?.voiceId, a.voice?.provider].filter(Boolean).join(" · "),
+    language: [a.transcriber?.language?.toUpperCase(), a.transcriber?.provider].filter(Boolean).join(" · "),
+    model: [a.model?.model, a.model?.provider].filter(Boolean).join(" · "),
+    prompt: a.model?.messages?.find((m) => m.role === "system")?.content ?? "",
+    updatedAt: a.updatedAt,
+    phoneNumbers: (numbers ?? []).filter((n) => n.assistantId === a.id && n.number).map((n) => n.number!),
+  };
 }

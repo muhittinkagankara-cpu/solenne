@@ -46,11 +46,11 @@ export const ui = {
     tagline: "Slogan",
     integrations: "Entegrasyonlar",
     connected: "Bağlı",
-    demoMode: "Demo modu",
+    demoMode: "Bağlı değil",
     required: "gerekli",
     saveChanges: "Değişiklikleri kaydet",
     brandHint: "Bunlar app.config.ts dosyasından gelir. Değiştirmek için kurulumu tekrar çalıştır.",
-    integrationsHint: ".env.local içinde anahtarlar olduğunda bağlanır. Anahtar yoksa o özellik demo modda kalır.",
+    integrationsHint: ".env.local (ve Vercel) içinde anahtarlar olduğunda bağlanır. Anahtar yoksa o özellik kapalı kalır.",
   },
   en: {
     features: "Features",
@@ -89,11 +89,11 @@ export const ui = {
     tagline: "Tagline",
     integrations: "Integrations",
     connected: "Connected",
-    demoMode: "Demo mode",
+    demoMode: "Not connected",
     required: "required",
     saveChanges: "Save changes",
     brandHint: "These come from app.config.ts. Re-run setup any time to change them.",
-    integrationsHint: "Connected when the keys exist in .env.local. Missing keys keep that feature in demo mode.",
+    integrationsHint: "Connected when the keys exist in .env.local (and on Vercel). Missing keys leave that feature off.",
   },
 } satisfies Record<Lang, Record<string, string>>;
 

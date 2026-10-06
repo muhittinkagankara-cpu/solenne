@@ -3,30 +3,12 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Waveform } from "@/components/app/waveform";
+import { OutcomePill, TranscriptDrawer, avatarInitials } from "@/components/app/call-ui";
 import { useLang } from "@/components/i18n/language-provider";
-import {
-  AGENTS,
-  outcomes,
-  OUTCOME_LABEL,
-  OUTCOME_TINT,
-  SENTIMENT_LABEL,
-  type CallRow,
-  type Outcome,
-} from "@/lib/demo/data";
+import { OUTCOME_KEYS, OUTCOME_LABEL, OUTCOME_TINT, type CallRow, type Outcome } from "@/lib/calls";
 import { cn } from "@/lib/utils";
 
-const SENTIMENT_TINT: Record<string, string> = {
-  positive: "var(--color-booked)",
-  neutral: "var(--color-muted-foreground)",
-  negative: "var(--color-missed)",
-};
-
-const OUTCOME_KEYS: Outcome[] = ["booked", "resolved", "transferred", "voicemail", "missed"];
-
-/**
- * The call log. `live` = rows come from Vapi (real calls); otherwise they're
- * the demo CALLS and the outcome chips show the demo totals.
- */
+/** The call log. `live` = Vapi is connected; otherwise the page shows a "not connected" state. */
 export function CallsView({
   calls,
   live,
@@ -41,10 +23,9 @@ export function CallsView({
   const [query, setQuery] = useState("");
   const [openCall, setOpenCall] = useState<CallRow | null>(null);
 
-  const agentName = (id: string) => agentNames[id] ?? AGENTS.find((a) => a.id === id)?.name ?? "—";
+  const agentName = (id: string) => agentNames[id] ?? "—";
 
-  const outcomeCount = (k: Outcome) =>
-    live ? calls.filter((c) => c.outcome === k).length : (outcomes.find((o) => o.key === k)?.value ?? 0);
+  const outcomeCount = (k: Outcome) => calls.filter((c) => c.outcome === k).length;
 
   const rows = useMemo(() => {
     let r = calls;
@@ -62,15 +43,17 @@ export function CallsView({
     all: lang === "tr" ? "Tümü" : "All",
     search: lang === "tr" ? "Arayan veya numara ara…" : "Search caller or number…",
     caller: lang === "tr" ? "Arayan" : "Caller",
-    agent: lang === "tr" ? "Ajan" : "Agent",
+    agent: lang === "tr" ? "Asistan" : "Assistant",
     time: lang === "tr" ? "Saat" : "Time",
     duration: lang === "tr" ? "Süre" : "Duration",
     outcome: lang === "tr" ? "Sonuç" : "Outcome",
-    empty: live && calls.length === 0
-      ? (lang === "tr" ? "Henüz arama yok. Numaranızı arayın, ilk görüşme burada görünecek." : "No calls yet. Call your number — the first conversation will show up here.")
-      : (lang === "tr" ? "Eşleşen arama yok." : "No matching calls."),
+    empty: !live
+      ? (lang === "tr" ? "Vapi bağlı değil. Aramaları görmek için .env.local dosyasına VAPI_API_KEY ekleyin." : "Vapi isn't connected. Add VAPI_API_KEY to .env.local to see calls.")
+      : calls.length === 0
+        ? (lang === "tr" ? "Henüz arama yok. Numaranızı arayın, ilk görüşme burada görünecek." : "No calls yet. Call your number — the first conversation will show up here.")
+        : (lang === "tr" ? "Eşleşen arama yok." : "No matching calls."),
     live: lang === "tr" ? "Canlı · Vapi" : "Live · Vapi",
-    demo: lang === "tr" ? "Demo verisi" : "Demo data",
+    offline: lang === "tr" ? "Bağlı değil" : "Not connected",
   };
 
   return (
@@ -82,7 +65,7 @@ export function CallsView({
             {L.title}
             <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               <span className={cn("h-1.5 w-1.5 rounded-full", live ? "pulse-dot bg-booked" : "bg-muted-foreground")} />
-              {live ? L.live : L.demo}
+              {live ? L.live : L.offline}
             </span>
           </h1>
           <p className="text-[13px] text-muted-foreground">{L.sub}</p>
@@ -142,13 +125,12 @@ export function CallsView({
 
       {/* table */}
       <section className="rounded-lg border border-border bg-card/30">
-        <div className="hidden grid-cols-[1.6fr_0.9fr_0.7fr_0.8fr_1fr_0.8fr] gap-2 border-b border-border px-3 py-2 font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[1.6fr_0.9fr_0.9fr_0.8fr_1fr] gap-2 border-b border-border px-3 py-2 font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground md:grid">
           <span>{L.caller}</span>
           <span>{L.agent}</span>
           <span>{L.time}</span>
           <span>{L.duration}</span>
           <span>{L.outcome}</span>
-          <span className="text-right">{t(SENTIMENT_LABEL.neutral).slice(0, 0)}{lang === "tr" ? "Duygu" : "Sentiment"}</span>
         </div>
         {rows.length === 0 ? (
           <div className="grid place-items-center py-16 text-[13px] text-muted-foreground">{L.empty}</div>
@@ -158,7 +140,7 @@ export function CallsView({
               <li key={c.id}>
                 <button
                   onClick={() => setOpenCall(c)}
-                  className="grid w-full grid-cols-[1.6fr_0.9fr_0.7fr_0.8fr_1fr_0.8fr] items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-card/70"
+                  className="grid w-full grid-cols-[1.6fr_0.9fr_0.9fr_0.8fr_1fr] items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-card/70"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-violet-soft font-mono text-[10px] font-bold text-violet">
@@ -171,7 +153,7 @@ export function CallsView({
                   </div>
                   <span className="truncate font-mono text-[11px] text-muted-foreground">{agentName(c.agentId)}</span>
                   <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
-                    {c.date && <span className="mr-1 text-muted-foreground/70">{c.date}</span>}
+                    <span className="mr-1 text-muted-foreground/70">{c.date}</span>
                     {c.time}
                   </span>
                   <div className="flex items-center gap-2">
@@ -179,10 +161,6 @@ export function CallsView({
                     <span className="font-mono text-[12px] tabular-nums">{c.duration}</span>
                   </div>
                   <OutcomePill outcome={c.outcome} lang={lang} />
-                  <span className="flex items-center justify-end gap-1.5">
-                    <span className="h-2 w-2 rounded-full" style={{ background: SENTIMENT_TINT[c.sentiment] }} />
-                    <span className="hidden font-mono text-[10.5px] text-muted-foreground sm:inline">{t(SENTIMENT_LABEL[c.sentiment])}</span>
-                  </span>
                 </button>
               </li>
             ))}
@@ -195,131 +173,3 @@ export function CallsView({
   );
 }
 
-/* shared with dashboard's drawer pattern */
-function avatarInitials(name: string) {
-  if (name === "Unknown" || name === "Incoming") return "?";
-  if (name.startsWith("+")) return name.slice(-2);
-  return name.split(" ").map((p) => p[0]).join("").slice(0, 2);
-}
-
-function OutcomePill({ outcome, lang }: { outcome: Outcome; lang: "tr" | "en" }) {
-  const tint = OUTCOME_TINT[outcome];
-  return (
-    <span
-      className="inline-flex w-fit items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
-      style={{ color: tint, background: `color-mix(in oklch, ${tint} 14%, transparent)` }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: tint }} />
-      {OUTCOME_LABEL[outcome][lang]}
-    </span>
-  );
-}
-
-function TranscriptDrawer({
-  call,
-  onClose,
-  lang,
-  t,
-  agentName,
-}: {
-  call: CallRow;
-  onClose: () => void;
-  lang: "tr" | "en";
-  t: (v: { tr: string; en: string }) => string;
-  agentName: string;
-}) {
-  const [scrub, setScrub] = useState(0);
-  const tint = OUTCOME_TINT[call.outcome];
-  const pct = call.durationSec ? (scrub / call.durationSec) * 100 : 0;
-
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
-      <div className="animate-float-up relative flex h-full w-full max-w-md flex-col border-l border-border bg-popover shadow-pop">
-        <header className="flex items-center gap-3 border-b border-border px-4 py-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-soft font-mono text-[11px] font-bold text-violet">
-            {avatarInitials(call.caller)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px] font-semibold leading-tight">{call.caller}</p>
-            <p className="truncate font-mono text-[11px] text-muted-foreground">{call.number} · {call.time}</p>
-          </div>
-          <OutcomePill outcome={call.outcome} lang={lang} />
-          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-            <Icon name="x" className="h-4 w-4" />
-          </button>
-        </header>
-
-        <div className="border-b border-border px-4 py-3">
-          {call.recordingUrl ? (
-            <audio controls preload="none" src={call.recordingUrl} className="h-9 w-full" />
-          ) : (
-          <>
-          <div className="flex items-center gap-2.5">
-            <button className="grid h-8 w-8 place-items-center rounded-full" style={{ background: "var(--color-violet)", color: "var(--color-primary-foreground)" }}>
-              <Icon name="play" className="h-3.5 w-3.5" />
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={call.durationSec}
-              value={scrub}
-              onChange={(e) => setScrub(Number(e.target.value))}
-              className="h-1 flex-1 cursor-pointer appearance-none rounded-full"
-              style={{ background: `linear-gradient(to right, ${tint} ${pct}%, var(--color-muted) ${pct}%)` }}
-            />
-            <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{fmt(scrub)} / {call.duration}</span>
-          </div>
-          <Waveform data={call.wave.concat(call.wave)} width={420} height={28} color="var(--color-muted-foreground)" className="mt-2 w-full" />
-          </>
-          )}
-          <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            {lang === "tr" ? "Ajan" : "Agent"}: <span className="text-violet">{agentName}</span>{t(call.summary) && <> · {t(call.summary)}</>}
-          </p>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-4 py-3">
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "Transkript" : "Transcript"}</p>
-          <ul className="space-y-3">
-            {call.transcript.map((turn, i) => (
-              <li key={i} className={cn("flex flex-col", turn.who === "agent" ? "items-start" : "items-end")}>
-                <span className="mb-0.5 flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground">
-                  {turn.who === "agent" ? <Icon name="bot" className="h-2.5 w-2.5 text-violet" /> : <Icon name="user" className="h-2.5 w-2.5" />}
-                  {turn.who === "agent" ? "Solenne" : (lang === "tr" ? "Arayan" : "Caller")} · {fmt(turn.at)}
-                </span>
-                <span className={cn("max-w-[85%] rounded-xl px-3 py-2 text-[12.5px] leading-snug", turn.who === "agent" ? "rounded-tl-sm bg-violet-soft text-foreground" : "rounded-tr-sm bg-muted text-foreground")}>
-                  {t(turn.text)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {call.actions.length > 0 && (
-        <footer className="border-t border-border px-4 py-3">
-          <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            <Icon name="list-checks" className="h-3 w-3 text-violet" />
-            {lang === "tr" ? "Çıkarılan eylemler" : "Extracted action items"}
-          </p>
-          <ul className="space-y-1.5">
-            {call.actions.map((a, i) => (
-              <li key={i} className="flex items-start gap-2 text-[12px]">
-                <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full" style={{ background: "color-mix(in oklch, var(--color-booked) 16%, transparent)" }}>
-                  <Icon name="check" className="h-2.5 w-2.5" style={{ color: "var(--color-booked)" }} />
-                </span>
-                <span className="text-foreground/90">{t(a)}</span>
-              </li>
-            ))}
-          </ul>
-        </footer>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function fmt(sec: number) {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}

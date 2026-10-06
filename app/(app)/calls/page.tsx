@@ -1,9 +1,8 @@
-import { CALLS } from "@/lib/demo/data";
 import { getVapiAssistantNames, getVapiCalls } from "@/lib/vapi";
 import { CallsView } from "./calls-view";
 
-/** Real Vapi calls when VAPI_API_KEY is set, otherwise the demo call log. */
+/** The full call log, read from Vapi. */
 export default async function CallsPage() {
   const [calls, agentNames] = await Promise.all([getVapiCalls(), getVapiAssistantNames()]);
-  return <CallsView calls={calls ?? CALLS} live={calls !== null} agentNames={agentNames} />;
+  return <CallsView calls={calls ?? []} live={calls !== null} agentNames={agentNames} />;
 }

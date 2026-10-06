@@ -7,18 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { LogoMark } from "@/components/ui/logo";
 import { Waveform } from "@/components/app/waveform";
 import { useLang } from "@/components/i18n/language-provider";
-import {
-  TICKER,
-  MARKETING_LOGOS,
-  TESTIMONIALS,
-  METRICS,
-  USE_CASES,
-  COMPARE,
-  HOW_STEPS,
-  DEMO_SCRIPT,
-  OUTCOME_TINT,
-  type CompareRow,
-} from "@/lib/demo/data";
+import { TESTIMONIALS, USE_CASES, COMPARE, HOW_STEPS, DEMO_SCRIPT, type CompareRow } from "@/lib/marketing";
 import { cn } from "@/lib/utils";
 
 type LL = { tr: string; en: string };
@@ -31,18 +20,13 @@ export default function LandingPage() {
   return (
     <>
       <Hero t={t} tt={tt} m={m} lang={lang} />
-      <MarqueeTicker lang={lang} />
-      <TrustedBy lang={lang} />
       <LiveDemo lang={lang} />
       <Features t={t} m={m} />
-      <VoiceShowcase lang={lang} />
       <HowItWorks lang={lang} t={t} />
       <BuilderShowcase lang={lang} />
       <UseCases lang={lang} t={t} />
       <Comparison lang={lang} t={t} />
-      <IntegrationsBand lang={lang} />
       <Testimonials t={t} lang={lang} />
-      <MetricsBand t={t} />
       <Pricing t={t} tt={tt} m={m} lang={lang} />
       <Faq t={t} lang={lang} />
       <FinalCta lang={lang} />
@@ -53,9 +37,9 @@ export default function LandingPage() {
 /* ════════════════════════════════ HERO ════════════════════════════════ */
 function Hero({ t, tt, m, lang }: { t: (v: LL) => string; tt: (v: LL) => string; m: typeof appConfig.marketing; lang: string }) {
   const benefits: LL[] = [
-    { tr: "Numara veya kart gerekmez — demo modda anında başla", en: "No number or card needed — start instantly in demo mode" },
-    { tr: "İlk çalışta açar, randevu alır, nitelendirir, yönlendirir", en: "Answers on the first ring — books, qualifies and routes" },
-    { tr: "30+ dilde insan gibi sesler, <700ms gecikme", en: "Human-like voices in 30+ languages, <700ms latency" },
+    { tr: "İlk çalışta açar, 7/24 — mesai dışında ve tatilde de", en: "Answers on the first ring, 24/7 — after hours and on holidays too" },
+    { tr: "Randevu taleplerini ve mesajları eksiksiz not alır", en: "Takes appointment requests and messages in full" },
+    { tr: "Her görüşme transkript, ses kaydı ve özetle panelinizde", en: "Every call in your cockpit with transcript, recording and summary" },
   ];
 
   return (
@@ -131,19 +115,18 @@ function CallPreview({ lang }: { lang: string }) {
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--color-missed)" }} />
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--color-voicemail)" }} />
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--color-booked)" }} />
-        <span className="ml-2 font-mono text-[11px] text-muted-foreground">solenne.ai/live</span>
-        <span className="ml-auto inline-flex items-center gap-1 rounded border border-violet/30 bg-violet-soft px-1.5 py-0.5 font-mono text-[9px] font-semibold text-violet">
-          <span className="h-1 w-1 rounded-full bg-violet pulse-dot" />LIVE
+        <span className="ml-auto rounded border border-border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-muted-foreground">
+          {lang === "tr" ? "Örnek görüşme" : "Example call"}
         </span>
       </div>
 
       <div className="rounded-xl border border-border bg-background/60 p-3">
         {/* caller header */}
         <div className="flex items-center gap-2.5 border-b border-border pb-3">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-soft font-mono text-[11px] font-bold text-violet">MG</span>
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-soft text-violet"><Icon name="user" className="h-4 w-4" /></span>
           <div className="min-w-0">
-            <p className="text-[12.5px] font-semibold leading-none">Maria Gomez</p>
-            <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">+1 (415) 555-0182 · 0:37</p>
+            <p className="text-[12.5px] font-semibold leading-none">{lang === "tr" ? "Arayan" : "Caller"}</p>
+            <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">0:37</p>
           </div>
           <Waveform data={[0.4, 0.8, 0.5, 0.9, 0.6, 0.3, 0.7, 0.5, 0.8, 0.4, 0.6, 0.9, 0.5, 0.7]} animated width={90} height={24} className="ml-auto" />
         </div>
@@ -152,11 +135,11 @@ function CallPreview({ lang }: { lang: string }) {
         <ul className="space-y-2.5 py-3">
           <li className="flex flex-col items-start">
             <span className="mb-0.5 font-mono text-[8.5px] uppercase tracking-wider text-muted-foreground">Solenne</span>
-            <span className="max-w-[88%] rounded-xl rounded-tl-sm bg-violet-soft px-2.5 py-1.5 text-[11.5px] leading-snug">{lang === "tr" ? "Salı sabahı 10:00 uygun mu?" : "Would Tuesday morning at 10:00 work?"}</span>
+            <span className="max-w-[88%] rounded-xl rounded-tl-sm bg-violet-soft px-2.5 py-1.5 text-[11.5px] leading-snug">{lang === "tr" ? "Hangi gün ve saat aralığı size uygun?" : "Which day and time suit you?"}</span>
           </li>
           <li className="flex flex-col items-end">
             <span className="mb-0.5 font-mono text-[8.5px] uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "Arayan" : "Caller"}</span>
-            <span className="max-w-[88%] rounded-xl rounded-tr-sm bg-muted px-2.5 py-1.5 text-[11.5px] leading-snug">{lang === "tr" ? "Evet, salı 10 harika." : "Yes, Tuesday at 10 is great."}</span>
+            <span className="max-w-[88%] rounded-xl rounded-tr-sm bg-muted px-2.5 py-1.5 text-[11.5px] leading-snug">{lang === "tr" ? "Salı sabahı olursa harika olur." : "Tuesday morning would be great."}</span>
           </li>
         </ul>
 
@@ -165,58 +148,11 @@ function CallPreview({ lang }: { lang: string }) {
           <span className="grid h-6 w-6 place-items-center rounded-md" style={{ background: "color-mix(in oklch, var(--color-booked) 18%, transparent)" }}>
             <Icon name="calendar-check" className="h-3.5 w-3.5" style={{ color: "var(--color-booked)" }} />
           </span>
-          <span className="font-mono text-[11px] font-semibold" style={{ color: "var(--color-booked)" }}>{lang === "tr" ? "✓ Randevu alındı · Sal 10:00" : "✓ Appointment booked · Tue 10:00"}</span>
+          <span className="font-mono text-[11px] font-semibold" style={{ color: "var(--color-booked)" }}>{lang === "tr" ? "✓ Randevu talebi alındı · Salı sabah" : "✓ Appointment request taken · Tue morning"}</span>
         </div>
       </div>
 
-      {/* floating chip */}
-      <div className="animate-float-up absolute -bottom-4 -left-4 hidden items-center gap-2 rounded-lg border border-violet/40 bg-card px-3 py-2 shadow-pop sm:flex">
-        <span className="grid h-7 w-7 place-items-center rounded-md bg-violet-soft text-violet"><Icon name="check" className="h-3.5 w-3.5" /></span>
-        <div>
-          <p className="font-mono text-[11px] font-semibold text-violet">{lang === "tr" ? "Takvime yazıldı" : "Synced to calendar"}</p>
-          <p className="font-mono text-[9.5px] text-muted-foreground">{lang === "tr" ? "Onay SMS'i gönderildi" : "Confirmation SMS sent"}</p>
-        </div>
-      </div>
     </div>
-  );
-}
-
-/* ═══════════════════════════ MARQUEE TICKER ═══════════════════════════ */
-function MarqueeTicker({ lang }: { lang: "tr" | "en" }) {
-  const items = [...TICKER, ...TICKER];
-  return (
-    <div className="border-y border-border bg-card/30 py-2.5">
-      <div className="marquee-track">
-        {items.map((it, i) => {
-          const tint = OUTCOME_TINT[it.tone];
-          return (
-            <span key={i} className="mx-4 inline-flex items-center gap-2 font-mono text-[12px]">
-              <span className="rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase" style={{ color: tint, background: `color-mix(in oklch, ${tint} 14%, transparent)` }}>{it.symbol}</span>
-              <span className="text-muted-foreground">{it.text[lang]}</span>
-              <span className="text-border">·</span>
-            </span>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ═══════════════════════════ TRUSTED BY ═══════════════════════════ */
-function TrustedBy({ lang }: { lang: "tr" | "en" }) {
-  return (
-    <section className="mx-auto max-w-6xl px-4 py-12">
-      <p className="text-center font-mono text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
-        {lang === "tr" ? "Önde gelen ekiplerin tercihi" : "Trusted by teams everywhere"}
-      </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-        {MARKETING_LOGOS.map((name) => (
-          <span key={name} className="font-display text-[16px] font-bold tracking-tight text-muted-foreground/60 transition-colors hover:text-foreground">
-            {name}
-          </span>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -278,12 +214,12 @@ function LiveDemo({ lang }: { lang: "tr" | "en" }) {
     <section id="demo" className="relative overflow-hidden border-y border-border bg-card/20 py-20">
       <span className="blob left-1/3 top-0 -z-10 h-72 w-72 bg-violet/15" aria-hidden />
       <div className="mx-auto max-w-3xl px-4 text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-violet">{lang === "tr" ? "Canlı demo" : "Live demo"}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-violet">{lang === "tr" ? "Örnek görüşme" : "Example call"}</p>
         <h2 className="mt-2 font-display text-[30px] font-bold tracking-tight sm:text-[38px]">
           {lang === "tr" ? "“Ara” bas ve dinle." : "Press “call” and listen in."}
         </h2>
         <p className="mt-3 text-[15px] text-muted-foreground">
-          {lang === "tr" ? "Solenne aramayı açar, doğal konuşur ve sonucu canlı çıkarır — tıpkı müşterilerinde olduğu gibi." : "Solenne answers, speaks naturally and lands the outcome live — exactly like it does for your customers."}
+          {lang === "tr" ? "Solenne'in bir randevu talebini nasıl karşıladığını gösteren canlandırılmış bir örnek." : "An animated example of how Solenne handles an appointment request."}
         </p>
 
         <div className="mx-auto mt-8 max-w-lg rounded-2xl border border-border bg-background/70 p-4 text-left shadow-pop backdrop-blur">
@@ -296,7 +232,7 @@ function LiveDemo({ lang }: { lang: "tr" | "en" }) {
               </span>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] font-semibold leading-none">Solenne · Reception</p>
+              <p className="text-[12.5px] font-semibold leading-none">Solenne</p>
               <p className="mt-1 font-mono text-[10.5px] text-muted-foreground">
                 {calling ? (lang === "tr" ? "Konuşuyor…" : "On the call…") : done ? (lang === "tr" ? "Arama bitti" : "Call ended") : (lang === "tr" ? "Aramaya hazır" : "Ready to call")}
               </p>
@@ -320,7 +256,7 @@ function LiveDemo({ lang }: { lang: "tr" | "en" }) {
             {done && (
               <div className="animate-float-up flex items-center gap-2 rounded-lg border px-2.5 py-2" style={{ borderColor: "color-mix(in oklch, var(--color-booked) 35%, transparent)", background: "color-mix(in oklch, var(--color-booked) 10%, transparent)" }}>
                 <Icon name="calendar-check" className="h-4 w-4" style={{ color: "var(--color-booked)" }} />
-                <span className="font-mono text-[11.5px] font-semibold" style={{ color: "var(--color-booked)" }}>{lang === "tr" ? "✓ Randevu alındı · Sal 10:00" : "✓ Appointment booked · Tue 10:00"}</span>
+                <span className="font-mono text-[11.5px] font-semibold" style={{ color: "var(--color-booked)" }}>{lang === "tr" ? "✓ Randevu talebi alındı · ekibe iletildi" : "✓ Request taken · passed to the team"}</span>
               </div>
             )}
           </div>
@@ -526,23 +462,6 @@ function Testimonials({ t, lang }: { t: (v: LL) => string; lang: "tr" | "en" }) 
   );
 }
 
-/* ═══════════════════════════ METRICS BAND ═══════════════════════════ */
-function MetricsBand({ t }: { t: (v: LL) => string }) {
-  return (
-    <section className="relative overflow-hidden border-y border-border bg-card/30 py-14">
-      <span className="blob left-1/4 top-0 -z-10 h-60 w-60 bg-violet/15" aria-hidden />
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border px-0 sm:grid-cols-4">
-        {METRICS.map((mt) => (
-          <div key={mt.value} className="bg-background/60 px-4 py-7 text-center">
-            <p className="font-mono text-[28px] font-bold tabular-nums text-violet">{mt.value}</p>
-            <p className="mt-1 text-[12px] text-muted-foreground">{t(mt.label)}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /* ═══════════════════════════ PRICING ═══════════════════════════ */
 function Pricing({ t, tt, m, lang }: { t: (v: LL) => string; tt: (v: LL) => string; m: typeof appConfig.marketing; lang: "tr" | "en" }) {
   return (
@@ -636,105 +555,22 @@ function Faq({ t, lang }: { t: (v: LL) => string; lang: "tr" | "en" }) {
   );
 }
 
-/* ═══════════════════════════ VOICE SHOWCASE ═══════════════════════════ */
-function VoiceShowcase({ lang }: { lang: "tr" | "en" }) {
-  const [active, setActive] = useState(0);
-  const voices = [
-    { name: "Nova", desc: lang === "tr" ? "Sıcak, kadın · resepsiyon" : "Warm female · reception", seed: [0.4, 0.8, 0.5, 0.9, 0.6, 0.3, 0.7, 0.5, 0.8, 0.4, 0.6, 0.9, 0.5, 0.7] },
-    { name: "Atlas", desc: lang === "tr" ? "Güçlü, erkek · satış" : "Confident male · sales", seed: [0.6, 0.4, 0.8, 0.5, 0.3, 0.7, 0.9, 0.4, 0.6, 0.5, 0.8, 0.3, 0.7, 0.5] },
-    { name: "Sage", desc: lang === "tr" ? "Sakin, nötr · klinik" : "Calm neutral · clinic", seed: [0.3, 0.6, 0.4, 0.7, 0.5, 0.9, 0.6, 0.8, 0.4, 0.7, 0.5, 0.6, 0.3, 0.8] },
-    { name: "Echo", desc: lang === "tr" ? "Yumuşak, kadın · mesai dışı" : "Soft female · after hours", seed: [0.5, 0.7, 0.3, 0.8, 0.5, 0.6, 0.4, 0.9, 0.5, 0.3, 0.7, 0.5, 0.8, 0.4] },
-  ];
-  const [playing, setPlaying] = useState(false);
-
-  return (
-    <section className="relative overflow-hidden border-y border-border bg-card/20 py-20">
-      <span className="blob -right-10 top-10 -z-10 h-72 w-72 bg-cyan/12" aria-hidden />
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 lg:grid-cols-2">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-violet">{lang === "tr" ? "Sesler" : "Voices"}</p>
-          <h2 className="mt-2 font-display text-[30px] font-bold leading-tight tracking-tight sm:text-[38px]">
-            {lang === "tr" ? "Markana yakışan bir ses seç," : "Pick a voice that fits your brand,"}{" "}
-            <span className="display-accent">{lang === "tr" ? "bot gibi değil." : "not a robot."}</span>
-          </h2>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
-            {lang === "tr"
-              ? "Düşük gecikmeli akışlı sesler, doğal duraklamalar ve araya girme desteğiyle gerçek bir konuşma gibi hissettirir. Birini seç, önizle ve yayına al."
-              : "Low-latency streaming voices with natural pauses and barge-in make it feel like a real conversation. Pick one, preview it, and ship."}
-          </p>
-          <ul className="mt-6 space-y-2">
-            {[
-              { tr: "Araya girilebilir — arayan ajanın sözünü kesebilir", en: "Barge-in — callers can interrupt the agent" },
-              { tr: "Arayanın dilini algılar ve aynı dilde devam eder", en: "Detects the caller's language and continues in it" },
-              { tr: "Tonu, hızı ve kişiliği ayarlanabilir", en: "Tunable tone, pace and persona" },
-            ].map((b) => (
-              <li key={b.en} className="flex items-start gap-2.5 text-[14px]">
-                <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-violet" />
-                <span className="text-foreground/90">{b[lang]}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* voice picker card */}
-        <div className="rounded-2xl border border-border bg-background/60 p-4 shadow-pop">
-          <div className="flex items-center gap-2 border-b border-border pb-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "var(--color-violet)", color: "var(--color-primary-foreground)" }}>
-              <Icon name="audio-lines" className="h-4 w-4" />
-            </span>
-            <p className="text-[13px] font-semibold">{lang === "tr" ? "Ses kütüphanesi" : "Voice library"}</p>
-            <button
-              onClick={() => setPlaying((p) => !p)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <Icon name={playing ? "pause" : "play"} className="h-3 w-3" />
-              {playing ? (lang === "tr" ? "Duraklat" : "Pause") : (lang === "tr" ? "Dinle" : "Play")}
-            </button>
-          </div>
-          <ul className="mt-2 space-y-1.5">
-            {voices.map((v, i) => (
-              <li key={v.name}>
-                <button
-                  onClick={() => { setActive(i); setPlaying(true); }}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                    active === i ? "border-violet/50 bg-violet-soft" : "border-border hover:border-violet/30",
-                  )}
-                >
-                  <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-[11px] font-bold", active === i ? "" : "bg-muted text-muted-foreground")} style={active === i ? { background: "var(--color-violet)", color: "var(--color-primary-foreground)" } : undefined}>
-                    {v.name[0]}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold leading-none">{v.name}</p>
-                    <p className="mt-1 font-mono text-[10.5px] text-muted-foreground">{v.desc}</p>
-                  </div>
-                  <Waveform data={v.seed} animated playing={playing && active === i} width={84} height={24} color={active === i ? "var(--color-violet)" : "var(--color-muted-foreground)"} className="ml-auto" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ═══════════════════════════ BUILDER SHOWCASE ═══════════════════════════ */
 function BuilderShowcase({ lang }: { lang: "tr" | "en" }) {
   const lines = lang === "tr"
     ? [
         "Sen bir diş kliniğinin resepsiyonistisin.",
         "Arayanları sıcak karşıla ve randevu al.",
-        "Uygunluğu takvimden oku, slot teklif et.",
-        "Acil durumları doktora canlı transfer et.",
-        "Her aramayı CRM'e özetle.",
+        "Ad, telefon ve tercih edilen saati sor.",
+        "Bilmediğin bilgiyi uydurma, ekibe ilet.",
+        "Görüşmeyi nazikçe kapat.",
       ]
     : [
         "You are the receptionist for a dental clinic.",
         "Greet callers warmly and book appointments.",
-        "Read availability from the calendar, offer slots.",
-        "Warm-transfer emergencies to the on-call doctor.",
-        "Summarize every call into the CRM.",
+        "Ask for name, phone and preferred time.",
+        "Never make things up — pass it to the team.",
+        "Close the call politely.",
       ];
   return (
     <section className="mx-auto max-w-6xl px-4 py-20">
@@ -761,13 +597,6 @@ function BuilderShowcase({ lang }: { lang: "tr" | "en" }) {
               </li>
             </ol>
           </div>
-          <div className="flex flex-wrap gap-1.5 px-2 py-2">
-            {(lang === "tr" ? ["Takvime al", "Transfer", "SMS", "CRM"] : ["Book", "Transfer", "SMS", "CRM"]).map((a) => (
-              <span key={a} className="inline-flex items-center gap-1 rounded-md border border-violet/30 bg-violet-soft px-2 py-0.5 font-mono text-[10.5px] text-violet">
-                <Icon name="zap" className="h-3 w-3" />{a}
-              </span>
-            ))}
-          </div>
         </div>
 
         <div className="order-1 lg:order-2">
@@ -778,51 +607,14 @@ function BuilderShowcase({ lang }: { lang: "tr" | "en" }) {
           </h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-foreground">
             {lang === "tr"
-              ? "Ajanın ne yapacağını yaz, sesini seç ve eylemleri aç. Solenne gerisini halleder — takvim, transfer, SMS ve CRM tek tıkla bağlı."
-              : "Write what the agent should do, pick its voice and switch on actions. Solenne handles the rest — calendar, transfer, SMS and CRM are one toggle away."}
+              ? "Asistanın ne yapacağını, nasıl karşılayacağını ve neleri soracağını düz cümlelerle yazın. Solenne bu talimatlarla her aramayı aynı özenle karşılar."
+              : "Write in plain words what the assistant should do, how to greet and what to ask. Solenne follows those instructions on every call."}
           </p>
           <Link href="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-[14px] font-semibold transition-all hover:opacity-90 active:scale-[0.98]" style={{ background: "var(--color-violet)", color: "var(--color-primary-foreground)" }}>
             {lang === "tr" ? "Ajanını oluştur" : "Build your agent"}
             <Icon name="arrow-right" className="h-4 w-4" />
           </Link>
         </div>
-      </div>
-    </section>
-  );
-}
-
-/* ═══════════════════════════ INTEGRATIONS BAND ═══════════════════════════ */
-function IntegrationsBand({ lang }: { lang: "tr" | "en" }) {
-  const tools = [
-    { name: "Twilio", icon: "phone" },
-    { name: "Google Calendar", icon: "calendar" },
-    { name: "Cal.com", icon: "calendar-clock" },
-    { name: "HubSpot", icon: "workflow" },
-    { name: "Salesforce", icon: "cloud" },
-    { name: "Slack", icon: "message-square" },
-    { name: "Webhooks", icon: "webhook" },
-    { name: "REST API", icon: "code" },
-  ];
-  return (
-    <section className="mx-auto max-w-6xl px-4 py-20">
-      <div className="mx-auto max-w-2xl text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-violet">{lang === "tr" ? "Entegrasyonlar" : "Integrations"}</p>
-        <h2 className="mt-2 font-display text-[30px] font-bold tracking-tight sm:text-[38px]">
-          {lang === "tr" ? "Kullandığın araçlara bağlanır." : "Plugs into the tools you use."}
-        </h2>
-        <p className="mt-3 text-[15px] text-muted-foreground">
-          {lang === "tr" ? "Her arama; takvimine, CRM'ine ve ekibine otomatik akar." : "Every call flows automatically into your calendar, CRM and team."}
-        </p>
-      </div>
-      <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {tools.map((tool) => (
-          <div key={tool.name} className="flex items-center gap-2.5 rounded-xl border border-border bg-card/30 px-4 py-3.5 transition-colors hover:border-violet/40">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-violet-soft text-violet">
-              <Icon name={tool.icon} className="h-[18px] w-[18px]" />
-            </span>
-            <span className="text-[13px] font-medium">{tool.name}</span>
-          </div>
-        ))}
       </div>
     </section>
   );
@@ -845,12 +637,12 @@ function FinalCta({ lang }: { lang: "tr" | "en" }) {
           {lang === "tr" ? "Bir sonraki aramayı kaçırma." : "Never miss another call."}
         </h2>
         <p className="mt-3 text-[15px] text-muted-foreground">
-          {lang === "tr" ? "Dakikalar içinde bir numara al ve ilk ajanını yayına ver. Kart gerekmez." : "Get a number and launch your first agent in minutes. No card required."}
+          {lang === "tr" ? "Hesabınızı açın, asistanınızı birlikte kuralım." : "Create your account and we'll set up your assistant together."}
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg px-7 py-3 text-[15px] font-semibold transition-all hover:opacity-90 active:scale-[0.98]" style={{ background: "var(--color-violet)", color: "var(--color-primary-foreground)" }}>
             <Icon name="phone" className="h-4 w-4" />
-            {lang === "tr" ? "Bir numara al" : "Get a number"}
+            {lang === "tr" ? "Ücretsiz deneyin" : "Try it free"}
           </Link>
           <Link href="/login" className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-7 py-3 text-[15px] font-semibold transition-colors hover:bg-muted">
             {lang === "tr" ? "Giriş yap" : "Sign in"}

@@ -9,12 +9,12 @@ it in five minutes.
 
 ```bash
 npm install
-npm run dev          # → http://localhost:3000  (runs in demo mode, no keys needed)
+npm run dev          # → http://localhost:3000
 ```
 
-With no `.env.local`, Vox boots straight into **demo mode** — realistic call
-logs, transcripts, live calls and voice agents from `lib/demo/data.ts`. Click
-around immediately; nothing is real, nothing breaks.
+The cockpit shows live data from Vapi (calls, transcripts, recordings,
+summaries). Without a `VAPI_API_KEY` in `.env.local` it shows an empty
+"not connected" state — there is no mock data.
 
 ## Make it yours
 
@@ -37,7 +37,8 @@ app/(app)/calls/         ← full call log + transcript drawer
 app/(app)/agents/        ← voice-agent builder
 components/app/           ← waveform, charts, top-nav, status-bar
 components/ui/            ← logo (waveform mark), buttons, cards, badges, inputs
-lib/demo/data.ts          ← sample data that powers demo mode
+lib/vapi.ts               ← reads calls + the assistant from Vapi (server-side)
+lib/marketing.ts          ← landing-page content
 .env.example              ← the keys this kit can use (all optional)
 SETUP.md                  ← the guided-setup script
 ```
@@ -56,9 +57,9 @@ animated equalizer motif throughout. All visuals are inline SVG / CSS — no pho
 - **Cal.com / Google Calendar** — live availability + booking
 - **Supabase** — accounts, agents, call history & transcripts
 
-All optional. Missing keys keep that feature in demo mode.
+Missing keys leave that feature off.
 
 ## Stack
 
 Next.js 16 (App Router) · React 19 · Tailwind v4 · lucide-react.
-No database required to run — it falls back to realistic demo data.
+Supabase handles auth; call data comes straight from Vapi.

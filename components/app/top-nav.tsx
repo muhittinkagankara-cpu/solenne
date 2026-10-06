@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
-/** The dark cockpit top nav: logo + tab nav + search + bell + number + user. */
+/** The dark cockpit top nav: logo + tab nav + search + number + user. */
 export function TopNav() {
   const pathname = usePathname();
   const router = useRouter();
@@ -32,8 +32,8 @@ export function TopNav() {
     router.refresh();
   }
 
-  const displayName = email ? email.split("@")[0] : "Alex";
-  const initials = email ? email.slice(0, 2).toUpperCase() : "AJ";
+  const displayName = email ? email.split("@")[0] : ui.account;
+  const initials = email ? email.slice(0, 2).toUpperCase() : "·";
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
@@ -75,19 +75,13 @@ export function TopNav() {
 
           <LanguageToggle className="hidden sm:inline-flex" />
 
-          <button
-            aria-label="Alerts"
-            className="relative grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Icon name="bell" className="h-[17px] w-[17px]" />
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-violet ring-2 ring-background" />
-          </button>
-
           {/* Active number pill */}
+          {process.env.NEXT_PUBLIC_DISPLAY_PHONE && (
           <span className="hidden items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 font-mono text-[12.5px] font-semibold sm:inline-flex">
             <Icon name="phone" className="h-3.5 w-3.5 text-violet" />
-            <span className="tabular-nums">{process.env.NEXT_PUBLIC_DISPLAY_PHONE || "+1 (415) 555-0100"}</span>
+            <span className="tabular-nums">{process.env.NEXT_PUBLIC_DISPLAY_PHONE}</span>
           </span>
+          )}
 
           {/* User pill */}
           <Link

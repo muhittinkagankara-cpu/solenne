@@ -47,18 +47,21 @@ auth pages.
 
 ## Auth
 
-`/login` and `/signup` are real screens but run a **demo bypass** — Supabase
-isn't connected, so submitting (or "Continue with demo") just enters the cockpit.
-Wiring Supabase via setup is what makes them do real auth.
+`/login` and `/signup` do real Supabase email/password auth when
+`NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set
+(`lib/supabase/*`, `proxy.ts` guards the cockpit, `app/auth/callback` confirms
+emails). Without those keys they fall back to a **demo bypass**.
 
-## Demo mode
+## Live data (no mock data)
 
-With no keys in `.env.local`, the cockpit renders from `lib/demo/data.ts`
-(`CALLS`, `LIVE_CALLS`, `AGENTS`, `outcomes`, `callVolume`, `minutes`, plus
-marketing data `TICKER`, `TESTIMONIALS`, `USE_CASES`, `COMPARE`, `DEMO_SCRIPT`).
-That is intentional — it lets anyone boot the product instantly with realistic
-calls and transcripts. Real integrations (Vapi / Twilio / an LLM / a calendar)
-replace the demo data once their keys are present.
+The cockpit reads **only real data** from Vapi (`lib/vapi.ts`, server-side):
+calls are scoped to `VAPI_ASSISTANT_ID`, and the dashboard KPIs, 7-day volume
+chart, outcomes donut and monthly usage are computed from those calls. With no
+Vapi key the pages show an empty "not connected" state — there is no demo data.
+Shared call types/labels live in `lib/calls.ts`; landing-page content
+(`DEMO_SCRIPT`, `USE_CASES`, `COMPARE`, example scenarios, `HOW_STEPS`) lives
+in `lib/marketing.ts`. Marketing copy must only claim what the product does
+today — examples are labelled as examples.
 
 ## Cockpit components (reuse these)
 
@@ -66,15 +69,16 @@ replace the demo data once their keys are present.
   with a play/pause), the signature motif.
 - `components/app/charts.tsx` — `AreaChart` (call volume) + `Donut` (outcomes),
   pure inline SVG.
+- `components/app/call-ui.tsx` — `OutcomePill`, `TranscriptDrawer` (transcript,
+  recording player, summary) shared by the dashboard and calls page.
 - `components/app/top-nav.tsx` + `status-bar.tsx` — the app shell chrome.
 - `components/ui/logo.tsx` — the bespoke voice-waveform `LogoMark`.
 
 The **dashboard** (`app/(app)/dashboard`) is the voice cockpit: KPI row, recent
-calls log → click a row to open the **transcript drawer** (turn-by-turn,
-recording scrubber, extracted action items), a **live calls** panel with a
-play/pause, a **voice agents** list with toggles, an **agent-builder preview**,
-the **call-volume** area chart, the **outcomes** donut and a **minutes** meter.
-`app/(app)/calls` and `app/(app)/agents` are the feature pages.
+calls → click a row to open the **transcript drawer**, the 7-day **call-volume**
+chart, the **outcomes** donut, monthly usage (minutes + Vapi cost), a **live
+calls** panel and the **assistant** card. `app/(app)/calls` is the full call log
+and `app/(app)/agents` shows the live Vapi assistant (edited in Vapi).
 
 **No fake photos** anywhere — all visuals are inline SVG / CSS. lucide v1 has no
 brand icons; use generic or inline SVG for tools/socials.
