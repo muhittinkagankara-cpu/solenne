@@ -21,6 +21,10 @@ export interface Business {
   open_days: number[];
   open_time: string;
   close_time: string;
+  sip_server: string | null;
+  sip_username: string | null;
+  vapi_sip_credential_id: string | null;
+  vapi_phone_number_id: string | null;
   updated_at: string;
 }
 

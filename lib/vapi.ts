@@ -263,8 +263,8 @@ export async function updateVapiAssistant(id: string, config: Record<string, unk
 export const outboundPhoneNumberId = () => process.env.VAPI_OUTBOUND_PHONE_NUMBER_ID || null;
 
 /** Places an outbound call with an inline (transient) assistant. Returns the call id. */
-export async function startOutboundCall(opts: { assistant: Record<string, unknown>; customerNumber: string; customerName?: string }) {
-  const phoneNumberId = outboundPhoneNumberId();
+export async function startOutboundCall(opts: { assistant: Record<string, unknown>; customerNumber: string; customerName?: string; phoneNumberId?: string | null }) {
+  const phoneNumberId = opts.phoneNumberId || outboundPhoneNumberId();
   if (!phoneNumberId) return { error: "no-outbound-number" as const };
   const res = await vapiWrite<{ id: string }>("POST", "/call", {
     phoneNumberId,

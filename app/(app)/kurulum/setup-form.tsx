@@ -25,7 +25,25 @@ export interface SetupDefaults {
   openDays: number[];
   openTime: string;
   closeTime: string;
+  lineNumber: string;
+  sipServer: string;
+  sipUsername: string;
+  lineConnected: boolean;
 }
+
+/** What the owner gives their carrier once the line is connected. */
+export interface LineInfo {
+  uri: string;
+  ips: string[];
+}
+
+/** Standard GSM call-forwarding codes (Turkcell, Vodafone, Türk Telekom mobile). */
+const FORWARD_CODES: { code: string; label: LL }[] = [
+  { code: "**61*{n}#", label: { tr: "Cevap vermezsem yönlendir", en: "Forward when I don't answer" } },
+  { code: "**67*{n}#", label: { tr: "Meşgulsem yönlendir", en: "Forward when busy" } },
+  { code: "**62*{n}#", label: { tr: "Ulaşılamazsam yönlendir", en: "Forward when unreachable" } },
+  { code: "##004#", label: { tr: "Tüm koşullu yönlendirmeleri kapat", en: "Turn off conditional forwarding" } },
+];
 
 const WEEKDAYS: { value: number; label: LL }[] = [
   { value: 1, label: { tr: "Pzt", en: "Mon" } },
@@ -41,7 +59,17 @@ const inputCls =
   "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Plain-language business details → the business's own phone assistant. */
-export function SetupForm({ defaults, calendarEmail }: { defaults: SetupDefaults | null; calendarEmail: string | null }) {
+export function SetupForm({
+  defaults,
+  calendarEmail,
+  line,
+  saved,
+}: {
+  defaults: SetupDefaults | null;
+  calendarEmail: string | null;
+  line: LineInfo | null;
+  saved: boolean;
+}) {
   const { lang } = useLang();
   const t = (v: LL) => v[lang];
   const editing = Boolean(defaults);
@@ -64,6 +92,16 @@ export function SetupForm({ defaults, calendarEmail }: { defaults: SetupDefaults
       ? t({ tr: "İşletme adı ve sektör gerekli.", en: "Business name and sector are required." })
       : state.error === "hours"
         ? t({ tr: "Açılış saati kapanıştan önce olmalı.", en: "Opening time must be before closing time." })
+        : state.error === "line-incomplete"
+          ? t({ tr: "Telefon hattı için numara, SIP sunucusu ve kullanıcı adının hepsi gerekli (ya da hepsini boş bırakın).", en: "For the phone line, number, SIP server and username are all required (or leave all empty)." })
+          : state.error === "line-number"
+            ? t({ tr: "Telefon numarası geçerli bir Türkiye numarası olmalı (ör. 0212 123 45 67).", en: "The phone number must be a valid Turkish number (e.g. 0212 123 45 67)." })
+            : state.error === "line-server"
+              ? t({ tr: "SIP sunucu adresine ulaşılamadı. Operatörünüzün verdiği adresi kontrol edin.", en: "Couldn't resolve the SIP server. Check the address your carrier gave you." })
+              : state.error === "line-password"
+                ? t({ tr: "İlk bağlantı için SIP şifresi gerekli.", en: "The SIP password is required the first time." })
+                : state.error === "line-vapi"
+                  ? t({ tr: "Hat bağlanamadı. Bilgileri kontrol edip tekrar deneyin.", en: "Couldn't connect the line. Check the details and try again." })
         : state.error === "calendar"
           ? t({ tr: "Takvime erişilemedi. Takvimi aşağıdaki adresle 'Etkinliklerde değişiklik yapma' izniyle paylaştığınızdan ve takvim kimliğini doğru yazdığınızdan emin olun.", en: "Couldn't access the calendar. Make sure it's shared with the address below with 'Make changes to events' and the calendar ID is right." })
       : state.error === "vapi"
@@ -242,6 +280,73 @@ export function SetupForm({ defaults, calendarEmail }: { defaults: SetupDefaults
             </div>
           </div>
         </Section>
+
+        {/* 5 · own phone line */}
+        <section id="hat" className="scroll-mt-20">
+          <Section n={5} title={t({ tr: "Telefon hattınızı bağlayın (isteğe bağlı)", en: "Connect your phone line (optional)" })}>
+            <p className="text-[12.5px] text-muted-foreground">
+              {t({
+                tr: "Solenne sizin adınıza alınmış bir hat üzerinden çalışır. Netgsm, Verimor gibi bir operatörden aldığınız hattın SIP bilgilerini girin. Ana numaranızı değiştirmeniz gerekmez: cevaplayamadığınız aramaları bu hatta yönlendirebilirsiniz.",
+                en: "Solenne works on a line in your name. Enter the SIP details of a line from a carrier such as Netgsm or Verimor. You keep your main number — just forward calls you can't answer to this line.",
+              })}
+            </p>
+            {defaults?.lineConnected && (
+              <p className="flex items-center gap-1.5 text-[12.5px] font-medium" style={{ color: "var(--color-booked)" }}>
+                <Icon name="check-circle-2" className="h-4 w-4" />
+                {t({ tr: "Hat bağlı:", en: "Line connected:" })} <span className="font-mono">{defaults.lineNumber}</span>
+              </p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t({ tr: "Hat numarası", en: "Line number" })}>
+                <input name="lineNumber" type="tel" defaultValue={defaults?.lineNumber} className={inputCls} placeholder="0212 123 45 67" />
+              </Field>
+              <Field label={t({ tr: "SIP sunucusu", en: "SIP server" })} hint={t({ tr: "Operatörünüzün verdiği adres; port varsa :5060 gibi ekleyin.", en: "From your carrier; add a port like :5060 if given." })}>
+                <input name="sipServer" defaultValue={defaults?.sipServer} className={inputCls} placeholder="sip.operator.com.tr" />
+              </Field>
+              <Field label={t({ tr: "SIP kullanıcı adı", en: "SIP username" })}>
+                <input name="sipUsername" autoComplete="off" defaultValue={defaults?.sipUsername} className={inputCls} />
+              </Field>
+              <Field
+                label={t({ tr: "SIP şifresi", en: "SIP password" })}
+                hint={defaults?.lineConnected ? t({ tr: "Değiştirmeyecekseniz boş bırakın.", en: "Leave empty to keep the current one." }) : t({ tr: "Şifre bizde saklanmaz; doğrudan bağlantıya kaydedilir.", en: "We don't store it; it goes straight into the connection." })}
+              >
+                <input name="sipPassword" type="password" autoComplete="new-password" className={inputCls} />
+              </Field>
+            </div>
+
+            {saved && line && (
+              <div className="space-y-3 rounded-lg border border-violet/40 bg-violet-soft p-3 text-[12.5px] leading-snug">
+                <p className="font-semibold text-violet">{t({ tr: "Son adım: operatörünüze şu bilgileri verin", en: "Last step: give your carrier these details" })}</p>
+                <div>
+                  <p>{t({ tr: "Gelen aramaları bu SIP adresine yönlendirsinler:", en: "Route inbound calls to this SIP address:" })}</p>
+                  <code className="mt-1 block break-all rounded bg-background/70 px-2 py-1 font-mono text-[11.5px]">{line.uri}</code>
+                </div>
+                <div>
+                  <p>{t({ tr: "Şu IP adreslerine izin versinler:", en: "Allow these IP addresses:" })}</p>
+                  <code className="mt-1 block rounded bg-background/70 px-2 py-1 font-mono text-[11.5px]">{line.ips.join(", ")}</code>
+                </div>
+              </div>
+            )}
+
+            <details className="rounded-lg border border-border bg-background/60 p-3 text-[12.5px]">
+              <summary className="cursor-pointer font-medium">{t({ tr: "Ana numaramı bu hatta nasıl yönlendiririm?", en: "How do I forward my main number to this line?" })}</summary>
+              <p className="mt-2 text-muted-foreground">
+                {t({
+                  tr: "Cep telefonunuzdan (Turkcell, Vodafone, Türk Telekom) şu kodları tuşlayıp arama tuşuna basın. {n} yerine hat numaranızı yazın. Sabit hatlarda yönlendirme için operatörünüzün müşteri hizmetlerine başvurun. Operatörünüz yönlendirilen aramaları ücretlendirebilir.",
+                  en: "On your mobile (Turkcell, Vodafone, Türk Telekom) dial these codes and press call, replacing {n} with your line number. For landlines, ask your carrier. Your carrier may charge for forwarded calls.",
+                })}
+              </p>
+              <ul className="mt-2 space-y-1">
+                {FORWARD_CODES.map((f) => (
+                  <li key={f.code} className="flex flex-wrap items-center gap-2">
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px]">{f.code.replace("{n}", defaults?.lineNumber || "{n}")}</code>
+                    <span className="text-muted-foreground">{t(f.label)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </Section>
+        </section>
 
         {/* preview */}
         <div className="rounded-lg border border-border bg-background/60 p-4">

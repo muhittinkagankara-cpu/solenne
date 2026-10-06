@@ -19,7 +19,12 @@ interface BizLite {
   id: string;
   name: string;
   calendar_id: string | null;
+  /** the business's own line (SIP), used for its outbound calls */
+  vapi_phone_number_id?: string | null;
 }
+
+/** The line to dial out from: the business's own, else the house outbound number. */
+const lineFor = (biz: BizLite) => biz.vapi_phone_number_id || outboundPhoneNumberId();
 
 const hhmm = (d: Date) => new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).format(d);
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
@@ -133,7 +138,7 @@ export async function runReminders(now = new Date()): Promise<RunResult> {
   const tomorrow = ymd(new Date(now.getTime() + 86_400_000));
   const { data: rows } = await supabase
     .from("appointments")
-    .select("id, business_id, calendar_event_id, starts_at, customer_name, customer_phone, service, businesses(id, name, calendar_id)")
+    .select("id, business_id, calendar_event_id, starts_at, customer_name, customer_phone, service, businesses(id, name, calendar_id, vapi_phone_number_id)")
     .eq("status", "booked")
     .eq("reminder_consent", true)
     .eq("reminder_status", "pending")
@@ -154,11 +159,11 @@ export async function runReminders(now = new Date()): Promise<RunResult> {
       result.skipped++;
       continue;
     }
-    if (!outboundPhoneNumberId() || !withinCallHours(now)) {
+    if (!lineFor(biz) || !withinCallHours(now)) {
       result.pendingNoNumber++;
       continue;
     }
-    const call = await startOutboundCall({ assistant: reminderAssistant(biz, r), customerNumber: r.customer_phone, customerName: r.customer_name });
+    const call = await startOutboundCall({ assistant: reminderAssistant(biz, r), customerNumber: r.customer_phone, customerName: r.customer_name, phoneNumberId: lineFor(biz) });
     if (call.error || !call.id) {
       await supabase.from("appointments").update({ reminder_status: "failed", reminder_attempted_at: now.toISOString() }).eq("id", r.id);
       result.errors++;
@@ -193,10 +198,10 @@ export async function offerWaitlist(biz: BizLite, slot: Date): Promise<"offered"
     .limit(1)
     .maybeSingle();
   if (!entry) return "nobody";
-  if (!outboundPhoneNumberId()) return "no-number";
+  if (!lineFor(biz)) return "no-number";
   if (!withinCallHours()) return "outside-hours";
 
-  const call = await startOutboundCall({ assistant: waitlistOfferAssistant(biz, entry, slot), customerNumber: entry.customer_phone, customerName: entry.customer_name });
+  const call = await startOutboundCall({ assistant: waitlistOfferAssistant(biz, entry, slot), customerNumber: entry.customer_phone, customerName: entry.customer_name, phoneNumberId: lineFor(biz) });
   if (call.error || !call.id) return "failed";
   await supabase.from("waitlist").update({ status: "offered", offer_call_id: call.id, offered_slot: slot.toISOString() }).eq("id", entry.id);
   return "offered";

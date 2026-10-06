@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { getBusinessFor } from "@/lib/business";
 import { serviceAccountEmail } from "@/lib/google-calendar";
+import { VAPI_SIP_IPS, inboundSipUri } from "@/lib/phone-line";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { SetupForm, type SetupDefaults } from "./setup-form";
 
 /** The setup wizard: business details in, the business's own assistant out. */
-export default async function SetupPage() {
+export default async function SetupPage({ searchParams }: { searchParams: Promise<{ kaydedildi?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const b = await getBusinessFor(user.id);
@@ -26,8 +27,15 @@ export default async function SetupPage() {
         openDays: b.open_days,
         openTime: b.open_time,
         closeTime: b.close_time,
+        lineNumber: b.phone_number ?? "",
+        sipServer: b.sip_server ?? "",
+        sipUsername: b.sip_username ?? "",
+        lineConnected: Boolean(b.vapi_phone_number_id),
       }
     : null;
+  const line =
+    b?.vapi_sip_credential_id && b.phone_number ? { uri: inboundSipUri(b.phone_number, b.vapi_sip_credential_id), ips: VAPI_SIP_IPS } : null;
+  const { kaydedildi } = await searchParams;
 
-  return <SetupForm defaults={defaults} calendarEmail={serviceAccountEmail()} />;
+  return <SetupForm defaults={defaults} calendarEmail={serviceAccountEmail()} line={line} saved={kaydedildi === "1"} />;
 }

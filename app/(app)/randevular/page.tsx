@@ -41,7 +41,7 @@ export default async function AppointmentsPage() {
       appointments={(appts ?? []) as ApptRow[]}
       waitlist={(waits ?? []) as WaitRow[]}
       calendarConnected={Boolean(business.calendar_id)}
-      outboundReady={Boolean(outboundPhoneNumberId())}
+      outboundReady={Boolean(business.vapi_phone_number_id || outboundPhoneNumberId())}
       now={now}
     />
   );

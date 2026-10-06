@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
 
   const { data: biz } = await supabase
     .from("businesses")
-    .select("id, name, vapi_assistant_id, calendar_id, appointment_minutes, open_days, open_time, close_time")
+    .select("id, name, vapi_assistant_id, vapi_phone_number_id, calendar_id, appointment_minutes, open_days, open_time, close_time")
     .eq("id", businessId)
     .maybeSingle();
 

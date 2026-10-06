@@ -5,12 +5,17 @@ import { updateTag } from "next/cache";
 import { COLLECT_OPTIONS, buildAssistantConfig, type SetupAnswers } from "@/lib/assistant-template";
 import { getBusinessFor } from "@/lib/business";
 import { canAccessCalendar } from "@/lib/google-calendar";
+import { toE164TR } from "@/lib/phone";
+import { connectLine } from "@/lib/phone-line";
 import { getSector } from "@/lib/sectors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { assistantTag, createVapiAssistant, updateVapiAssistant } from "@/lib/vapi";
 
-export type SetupState = { status: "idle" | "error"; error?: "auth" | "invalid" | "hours" | "calendar" | "vapi" | "db" };
+export type SetupState = {
+  status: "idle" | "error";
+  error?: "auth" | "invalid" | "hours" | "calendar" | "vapi" | "db" | "line-incomplete" | "line-number" | "line-server" | "line-password" | "line-vapi";
+};
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SLOT_MINUTES = [15, 20, 30, 45, 60, 90, 120];
@@ -42,6 +47,16 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
   }
 
   const calendarId = text(form, "calendarId", 254)?.toLowerCase() ?? null;
+
+  // Own phone line (SIP) — all of number/server/username, or none.
+  const lineNumberRaw = text(form, "lineNumber", 40);
+  const sipServer = text(form, "sipServer", 200);
+  const sipUsername = text(form, "sipUsername", 120);
+  const sipPassword = String(form.get("sipPassword") ?? "").slice(0, 200);
+  const wantsLine = Boolean(lineNumberRaw || sipServer || sipUsername || sipPassword);
+  if (wantsLine && !(lineNumberRaw && sipServer && sipUsername)) return { status: "error", error: "line-incomplete" };
+  const lineNumber = lineNumberRaw ? toE164TR(lineNumberRaw) : null;
+  if (wantsLine && !lineNumber) return { status: "error", error: "line-number" };
   if (calendarId && !(await canAccessCalendar(calendarId))) return { status: "error", error: "calendar" };
 
   const type = String(form.get("type") ?? "");
@@ -111,7 +126,27 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
     if (linkError) return { status: "error", error: "db" };
   }
 
+  if (wantsLine && lineNumber && sipServer && sipUsername) {
+    const { ids, error } = await connectLine(
+      { number: lineNumber, server: sipServer, username: sipUsername, password: sipPassword, assistantId, label: answers.name },
+      { credentialId: existing?.vapi_sip_credential_id ?? null, phoneNumberId: existing?.vapi_phone_number_id ?? null },
+    );
+    if (error || !ids) return { status: "error", error: error === "server" ? "line-server" : error === "password" ? "line-password" : "line-vapi" };
+    const { error: lineDbError } = await supabase
+      .from("businesses")
+      .update({
+        phone_number: lineNumber,
+        sip_server: sipServer,
+        sip_username: sipUsername,
+        vapi_sip_credential_id: ids.credentialId,
+        vapi_phone_number_id: ids.phoneNumberId,
+      })
+      .eq("id", saved.id);
+    if (lineDbError) return { status: "error", error: "db" };
+  }
+
   // Show the new prompt/greeting immediately instead of the cached copy.
   updateTag(assistantTag(assistantId));
-  redirect("/agents?kaydedildi=1");
+  // With a phone line, stay here so the owner sees what to give their carrier.
+  redirect(wantsLine ? "/kurulum?kaydedildi=1#hat" : "/agents?kaydedildi=1");
 }
