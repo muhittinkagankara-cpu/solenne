@@ -11,15 +11,25 @@ const VAPI_API = "https://api.vapi.ai";
 
 export const isVapiConfigured = Boolean(process.env.VAPI_API_KEY);
 
-async function vapi<T>(path: string): Promise<T | null> {
+/** Cache lifetimes in seconds. */
+const CALLS_TTL = 10;
+const CONFIG_TTL = 300;
+
+/**
+ * Vapi responses are cached briefly (Next data cache, shared across requests):
+ * calls for a few seconds so new calls still show up almost immediately, the
+ * assistant and numbers for a few minutes since they rarely change. This keeps
+ * menu navigation fast — a fresh /call request alone takes ~1s.
+ */
+async function vapi<T>(path: string, revalidate: number): Promise<T | null> {
   const key = process.env.VAPI_API_KEY;
   if (!key) return null;
-  // Live data: render on every request instead of at build time.
+  // Render per request (not at build time); the fetch itself is cached.
   await connection();
   try {
     const res = await fetch(`${VAPI_API}${path}`, {
       headers: { Authorization: `Bearer ${key}`, "User-Agent": "solenne-app" },
-      cache: "no-store",
+      next: { revalidate },
     });
     if (!res.ok) {
       console.error(`[vapi] ${path} → ${res.status}`);
@@ -156,13 +166,13 @@ function toRow(c: VapiCall): CallRow {
 export async function getVapiCalls(limit = 100): Promise<CallRow[] | null> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (process.env.VAPI_ASSISTANT_ID) params.set("assistantId", process.env.VAPI_ASSISTANT_ID);
-  const calls = await vapi<VapiCall[]>(`/call?${params}`);
+  const calls = await vapi<VapiCall[]>(`/call?${params}`, CALLS_TTL);
   return calls ? calls.map(toRow) : null;
 }
 
 /** Assistant id → display name, for labelling the call log. */
 export async function getVapiAssistantNames(): Promise<Record<string, string>> {
-  const list = await vapi<VapiAssistant[]>("/assistant");
+  const list = await vapi<VapiAssistant[]>("/assistant", CONFIG_TTL);
   return Object.fromEntries((list ?? []).map((a) => [a.id, a.name ?? "—"]));
 }
 
@@ -171,8 +181,8 @@ export async function getVapiAssistant(): Promise<AssistantInfo | null> {
   const id = process.env.VAPI_ASSISTANT_ID;
   if (!id) return null;
   const [a, numbers] = await Promise.all([
-    vapi<VapiAssistant>(`/assistant/${id}`),
-    vapi<VapiPhoneNumber[]>("/phone-number"),
+    vapi<VapiAssistant>(`/assistant/${id}`, CONFIG_TTL),
+    vapi<VapiPhoneNumber[]>("/phone-number", CONFIG_TTL),
   ]);
   if (!a) return null;
   return {
