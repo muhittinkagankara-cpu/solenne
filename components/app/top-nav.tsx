@@ -12,8 +12,11 @@ import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
-/** The dark cockpit top nav: logo + tab nav + search + number + user. */
-export function TopNav() {
+/**
+ * The dark cockpit top nav: logo + tab nav + search + number + user.
+ * `showApplications` adds the admin-only pilot applications tab.
+ */
+export function TopNav({ showApplications = false }: { showApplications?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const { t, lang, ui } = useLang();
@@ -45,7 +48,12 @@ export function TopNav() {
 
         {/* Tab nav */}
         <nav className="hidden items-center lg:flex">
-          {appConfig.nav.map((item) => {
+          {[
+            ...appConfig.nav,
+            ...(showApplications
+              ? [{ label: { tr: "Başvurular", en: "Applications" }, href: "/basvurular", icon: "inbox" }]
+              : []),
+          ].map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link

@@ -14,10 +14,11 @@ export default function MarketingLayout({
   const [open, setOpen] = useState(false);
 
   const links = [
-    { label: { tr: "Özellikler", en: "Features" }, href: "#features" },
-    { label: { tr: "Nasıl çalışır", en: "How it works" }, href: "#how" },
-    { label: { tr: "Fiyatlar", en: "Pricing" }, href: "#pricing" },
-    { label: { tr: "Dokümanlar", en: "Docs" }, href: "#faq" },
+    { label: { tr: "Özellikler", en: "Features" }, href: "/#features" },
+    { label: { tr: "Nasıl çalışır", en: "How it works" }, href: "/#how" },
+    { label: { tr: "Fiyatlar", en: "Pricing" }, href: "/#pricing" },
+    { label: { tr: "S.S.S.", en: "FAQ" }, href: "/#faq" },
+    { label: { tr: "Klinikler için", en: "For clinics" }, href: "/klinik" },
   ];
 
   return (
