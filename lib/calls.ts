@@ -63,6 +63,20 @@ export interface CallRow {
   recordingUrl?: string;
   /** what the call cost on Vapi, in USD */
   cost?: number;
+  /** 1–10 quality score from Vapi's post-call evaluation */
+  score?: number;
+  /** attention flags extracted after the call */
+  flags?: CallFlags;
 }
+
+export interface CallFlags {
+  urgent: boolean;
+  complaint: boolean;
+  wantsHuman: boolean;
+}
+
+/** True when a call needs the owner's attention. */
+export const needsAttention = (c: Pick<CallRow, "flags">) =>
+  Boolean(c.flags && (c.flags.urgent || c.flags.complaint || c.flags.wantsHuman));
 
 export const LIVE_STATUSES = ["queued", "ringing", "in-progress", "forwarding"];

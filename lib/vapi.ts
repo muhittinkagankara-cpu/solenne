@@ -1,11 +1,11 @@
 import { connection } from "next/server";
-import type { CallRow, Outcome, Turn } from "@/lib/calls";
+import type { CallFlags, CallRow, Outcome, Turn } from "@/lib/calls";
 
 /**
  * Vapi (https://docs.vapi.ai) — server-side helpers (never import from a
- * client component). With VAPI_API_KEY set, the cockpit reads real calls and
- * the assistant from Vapi; without it these return null and pages show an
- * empty "not connected" state.
+ * client component). Every read is scoped to one assistant id: each business
+ * has its own assistant, so the cockpit only ever sees its own calls. Without
+ * VAPI_API_KEY these return null and pages show a "not connected" state.
  */
 const VAPI_API = "https://api.vapi.ai";
 
@@ -15,22 +15,26 @@ export const isVapiConfigured = Boolean(process.env.VAPI_API_KEY);
 const CALLS_TTL = 10;
 const CONFIG_TTL = 300;
 
+/** Cache tag for one assistant's config — expired with updateTag() after an edit. */
+export const assistantTag = (id: string) => `vapi-assistant-${id}`;
+
+function headers(key: string) {
+  return { Authorization: `Bearer ${key}`, "User-Agent": "solenne-app", "Content-Type": "application/json" };
+}
+
 /**
- * Vapi responses are cached briefly (Next data cache, shared across requests):
- * calls for a few seconds so new calls still show up almost immediately, the
- * assistant and numbers for a few minutes since they rarely change. This keeps
- * menu navigation fast — a fresh /call request alone takes ~1s.
+ * Cached GET. Vapi responses are cached briefly (Next data cache, shared across
+ * requests; the cache key includes the path, so per-assistant reads never mix):
+ * calls for a few seconds so new calls show up almost immediately, assistant
+ * config for a few minutes. A fresh /call request alone takes ~1s.
  */
-async function vapi<T>(path: string, revalidate: number): Promise<T | null> {
+async function vapi<T>(path: string, revalidate: number, tags: string[] = []): Promise<T | null> {
   const key = process.env.VAPI_API_KEY;
   if (!key) return null;
   // Render per request (not at build time); the fetch itself is cached.
   await connection();
   try {
-    const res = await fetch(`${VAPI_API}${path}`, {
-      headers: { Authorization: `Bearer ${key}`, "User-Agent": "solenne-app" },
-      next: { revalidate },
-    });
+    const res = await fetch(`${VAPI_API}${path}`, { headers: headers(key), next: { revalidate, tags } });
     if (!res.ok) {
       console.error(`[vapi] ${path} → ${res.status}`);
       return null;
@@ -39,6 +43,24 @@ async function vapi<T>(path: string, revalidate: number): Promise<T | null> {
   } catch (err) {
     console.error(`[vapi] ${path} failed`, err);
     return null;
+  }
+}
+
+/** Uncached write (POST/PATCH). Returns the parsed body, or an error message. */
+async function vapiWrite<T>(method: "POST" | "PATCH", path: string, body: unknown): Promise<{ data?: T; error?: string }> {
+  const key = process.env.VAPI_API_KEY;
+  if (!key) return { error: "VAPI_API_KEY is not set" };
+  try {
+    const res = await fetch(`${VAPI_API}${path}`, { method, headers: headers(key), body: JSON.stringify(body), cache: "no-store" });
+    const text = await res.text();
+    if (!res.ok) {
+      console.error(`[vapi] ${method} ${path} → ${res.status} ${text.slice(0, 300)}`);
+      return { error: `Vapi ${res.status}` };
+    }
+    return { data: JSON.parse(text) as T };
+  } catch (err) {
+    console.error(`[vapi] ${method} ${path} failed`, err);
+    return { error: "Vapi unreachable" };
   }
 }
 
@@ -59,7 +81,7 @@ interface VapiCall {
   endedAt?: string;
   endedReason?: string;
   customer?: { number?: string; name?: string };
-  analysis?: { summary?: string };
+  analysis?: { summary?: string; successEvaluation?: string | number | boolean | null; structuredData?: Record<string, unknown> | null };
   artifact?: { messages?: VapiMessage[]; recordingUrl?: string };
   messages?: VapiMessage[];
   recordingUrl?: string;
@@ -102,7 +124,25 @@ function outcomeOf(c: VapiCall): Outcome {
   if (!c.startedAt || /did-not-answer|no-answer|busy|failed|error/.test(r)) return "missed";
   if (/voicemail/.test(r)) return "voicemail";
   if (/forwarded|transfer/.test(r)) return "transferred";
+  if (c.analysis?.structuredData?.appointment_requested === true) return "booked";
   return "resolved";
+}
+
+/** 1–10 quality score from the assistant's success evaluation (NumericScale rubric). */
+function scoreOf(c: VapiCall): number | undefined {
+  const v = c.analysis?.successEvaluation;
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number.parseFloat(v) : Number.NaN;
+  return Number.isFinite(n) && n >= 0 && n <= 10 ? n : undefined;
+}
+
+/** Attention flags extracted after the call (structured data). */
+function flagsOf(c: VapiCall): CallFlags {
+  const d = c.analysis?.structuredData ?? {};
+  return {
+    urgent: d.urgent === true,
+    complaint: d.complaint === true,
+    wantsHuman: d.wants_human === true,
+  };
 }
 
 /** Deterministic mini-waveform so each call keeps the same shape between renders. */
@@ -155,33 +195,22 @@ function toRow(c: VapiCall): CallRow {
     transcript,
     recordingUrl: c.artifact?.recordingUrl ?? c.recordingUrl,
     cost: c.cost,
+    score: scoreOf(c),
+    flags: flagsOf(c),
   };
 }
 
-/**
- * Most recent calls from Vapi, newest first — null when Vapi isn't configured
- * or unreachable. Scoped to VAPI_ASSISTANT_ID when set, so other assistants on
- * the same Vapi account don't leak into this app's log.
- */
-export async function getVapiCalls(limit = 100): Promise<CallRow[] | null> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (process.env.VAPI_ASSISTANT_ID) params.set("assistantId", process.env.VAPI_ASSISTANT_ID);
+/** Most recent calls of one assistant, newest first — null when Vapi isn't configured or unreachable. */
+export async function getVapiCalls(assistantId: string, limit = 100): Promise<CallRow[] | null> {
+  const params = new URLSearchParams({ limit: String(limit), assistantId });
   const calls = await vapi<VapiCall[]>(`/call?${params}`, CALLS_TTL);
   return calls ? calls.map(toRow) : null;
 }
 
-/** Assistant id → display name, for labelling the call log. */
-export async function getVapiAssistantNames(): Promise<Record<string, string>> {
-  const list = await vapi<VapiAssistant[]>("/assistant", CONFIG_TTL);
-  return Object.fromEntries((list ?? []).map((a) => [a.id, a.name ?? "—"]));
-}
-
-/** The configured assistant (VAPI_ASSISTANT_ID) with its phone numbers — null when unavailable. */
-export async function getVapiAssistant(): Promise<AssistantInfo | null> {
-  const id = process.env.VAPI_ASSISTANT_ID;
-  if (!id) return null;
+/** One assistant with its phone numbers — null when unavailable. */
+export async function getVapiAssistant(id: string): Promise<AssistantInfo | null> {
   const [a, numbers] = await Promise.all([
-    vapi<VapiAssistant>(`/assistant/${id}`, CONFIG_TTL),
+    vapi<VapiAssistant>(`/assistant/${id}`, CONFIG_TTL, [assistantTag(id)]),
     vapi<VapiPhoneNumber[]>("/phone-number", CONFIG_TTL),
   ]);
   if (!a) return null;
@@ -196,4 +225,16 @@ export async function getVapiAssistant(): Promise<AssistantInfo | null> {
     updatedAt: a.updatedAt,
     phoneNumbers: (numbers ?? []).filter((n) => n.assistantId === a.id && n.number).map((n) => n.number!),
   };
+}
+
+/** Creates an assistant; returns its id. */
+export async function createVapiAssistant(config: Record<string, unknown>) {
+  const res = await vapiWrite<{ id: string }>("POST", "/assistant", config);
+  return { id: res.data?.id, error: res.error };
+}
+
+/** Updates an assistant in place. */
+export async function updateVapiAssistant(id: string, config: Record<string, unknown>) {
+  const res = await vapiWrite<{ id: string }>("PATCH", `/assistant/${id}`, config);
+  return { error: res.error };
 }

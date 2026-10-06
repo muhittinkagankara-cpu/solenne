@@ -2,22 +2,33 @@
 
 import { Icon } from "@/components/ui/icon";
 import { useLang } from "@/components/i18n/language-provider";
+import Link from "next/link";
 import type { AssistantInfo } from "@/lib/vapi";
 
-/** Read-only view of the live assistant; edits happen in the Vapi dashboard. */
-export function AgentsView({ assistant, connected }: { assistant: AssistantInfo | null; connected: boolean }) {
+/** Read-only view of the live assistant. Owners edit it in the setup wizard; the house assistant in Vapi. */
+export function AgentsView({
+  assistant,
+  connected,
+  editHref,
+  saved,
+}: {
+  assistant: AssistantInfo | null;
+  connected: boolean;
+  editHref: string;
+  saved: boolean;
+}) {
   const { lang } = useLang();
 
   const L = {
     title: lang === "tr" ? "Asistan" : "Assistant",
     sub: lang === "tr" ? "Telefonu açan asistanın ayarları — Vapi'den canlı okunur." : "The assistant that answers your phone — read live from Vapi.",
-    edit: lang === "tr" ? "Vapi'de düzenle" : "Edit in Vapi",
+    edit: lang === "tr" ? "Düzenle" : "Edit",
     greeting: lang === "tr" ? "Karşılama" : "Greeting",
     voice: lang === "tr" ? "Ses" : "Voice",
     language: lang === "tr" ? "Dinleme dili" : "Listening language",
     model: lang === "tr" ? "Yapay zekâ modeli" : "AI model",
     numbers: lang === "tr" ? "Telefon numarası" : "Phone number",
-    noNumber: lang === "tr" ? "Numara bağlı değil" : "No number attached",
+    noNumber: lang === "tr" ? "Henüz numara atanmadı — pilot kurulumunda sizin için bağlıyoruz." : "No number yet — we attach one for you during pilot onboarding.",
     prompt: lang === "tr" ? "Talimatlar (sistem istemi)" : "Instructions (system prompt)",
     live: lang === "tr" ? "Yayında" : "Live",
     idle: lang === "tr" ? "Numara bekliyor" : "Awaiting a number",
@@ -50,17 +61,23 @@ export function AgentsView({ assistant, connected }: { assistant: AssistantInfo 
           <h1 className="font-display text-[20px] font-bold tracking-tight">{L.title}</h1>
           <p className="text-[13px] text-muted-foreground">{L.sub}</p>
         </div>
-        <a
-          href={`https://dashboard.vapi.ai/assistants/${assistant.id}`}
-          target="_blank"
-          rel="noreferrer"
+        <Link
+          href={editHref}
+          {...(editHref.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
           className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-semibold transition-opacity hover:opacity-90"
           style={{ background: "var(--color-violet)", color: "var(--color-primary-foreground)" }}
         >
-          <Icon name="external-link" className="h-4 w-4" />
+          <Icon name={editHref.startsWith("http") ? "external-link" : "pencil"} className="h-4 w-4" />
           {L.edit}
-        </a>
+        </Link>
       </div>
+
+      {saved && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-violet/40 bg-violet-soft px-3 py-2 text-[13px] text-violet">
+          <Icon name="check" className="h-4 w-4" />
+          {lang === "tr" ? "Asistanınız kaydedildi. Değişiklikler bir sonraki aramadan itibaren geçerli." : "Your assistant is saved. Changes apply from the next call."}
+        </p>
+      )}
 
       <section className="rounded-lg border border-border bg-card/30">
         <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">

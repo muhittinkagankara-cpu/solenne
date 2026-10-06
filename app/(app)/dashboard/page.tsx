@@ -1,5 +1,7 @@
 import { LIVE_STATUSES, OUTCOME_KEYS } from "@/lib/calls";
+import { resolveCockpit } from "@/lib/business";
 import { getVapiAssistant, getVapiCalls } from "@/lib/vapi";
+import { SetupPrompt } from "@/components/app/setup-prompt";
 import { DashboardView, type DashboardStats } from "./dashboard-view";
 
 const TIME_ZONE = "Europe/Istanbul";
@@ -10,9 +12,11 @@ function dayKey(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(d);
 }
 
-/** The voice cockpit — every number here is computed from real Vapi calls. */
+/** The voice cockpit — every number here is computed from the owner's own Vapi calls. */
 export default async function DashboardPage() {
-  const [calls, assistant] = await Promise.all([getVapiCalls(500), getVapiAssistant()]);
+  const { assistantId } = await resolveCockpit();
+  if (!assistantId) return <SetupPrompt />;
+  const [calls, assistant] = await Promise.all([getVapiCalls(assistantId, 500), getVapiAssistant(assistantId)]);
   const rows = calls ?? [];
   const now = new Date();
 

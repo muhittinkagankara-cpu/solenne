@@ -14,9 +14,10 @@ import { createClient } from "@/lib/supabase/client";
 
 /**
  * The dark cockpit top nav: logo + tab nav + search + number + user.
- * `showApplications` adds the admin-only pilot applications tab.
+ * `showApplications` adds the admin-only pilot applications tab; `phone` is the
+ * signed-in business's own number.
  */
-export function TopNav({ showApplications = false }: { showApplications?: boolean }) {
+export function TopNav({ showApplications = false, phone = null }: { showApplications?: boolean; phone?: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const { t, lang, ui } = useLang();
@@ -84,10 +85,10 @@ export function TopNav({ showApplications = false }: { showApplications?: boolea
           <LanguageToggle className="hidden sm:inline-flex" />
 
           {/* Active number pill */}
-          {process.env.NEXT_PUBLIC_DISPLAY_PHONE && (
+          {phone && (
           <span className="hidden items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 font-mono text-[12.5px] font-semibold sm:inline-flex">
             <Icon name="phone" className="h-3.5 w-3.5 text-violet" />
-            <span className="tabular-nums">{process.env.NEXT_PUBLIC_DISPLAY_PHONE}</span>
+            <span className="tabular-nums">{phone}</span>
           </span>
           )}
 
