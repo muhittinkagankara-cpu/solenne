@@ -19,13 +19,15 @@ export interface UseCase {
   icon: string;
   title: L;
   body: L;
+  /** sector pilot page */
+  href: string;
 }
 
 export const USE_CASES: UseCase[] = [
-  { icon: "stethoscope", title: { tr: "Klinikler", en: "Clinics" }, body: { tr: "Randevu taleplerini ve hasta sorularını mesai dışında da karşılar.", en: "Takes appointment requests and patient questions, even after hours." } },
-  { icon: "home", title: { tr: "Emlak", en: "Real estate" }, body: { tr: "İlan için arayanların bilgilerini ve görüntüleme taleplerini alır.", en: "Captures caller details and viewing requests for your listings." } },
-  { icon: "utensils", title: { tr: "Restoranlar", en: "Restaurants" }, body: { tr: "Rezervasyon taleplerini ve özel notları yoğun saatlerde bile not eder.", en: "Notes reservation requests and special notes, even at peak hours." } },
-  { icon: "briefcase", title: { tr: "Hizmet işletmeleri", en: "Service businesses" }, body: { tr: "Siz meşgulken arayanları karşılar, talepleri özetleyip size iletir.", en: "Greets callers while you're busy and hands you a summary of each request." } },
+  { href: "/pilot/klinik", icon: "stethoscope", title: { tr: "Klinikler", en: "Clinics" }, body: { tr: "Randevu taleplerini ve hasta sorularını mesai dışında da karşılar.", en: "Takes appointment requests and patient questions, even after hours." } },
+  { href: "/pilot/emlak", icon: "home", title: { tr: "Emlak", en: "Real estate" }, body: { tr: "İlan için arayanların bilgilerini ve görüntüleme taleplerini alır.", en: "Captures caller details and viewing requests for your listings." } },
+  { href: "/pilot/otel-restoran", icon: "utensils", title: { tr: "Restoranlar", en: "Restaurants" }, body: { tr: "Rezervasyon taleplerini ve özel notları yoğun saatlerde bile not eder.", en: "Notes reservation requests and special notes, even at peak hours." } },
+  { href: "/pilot/servis", icon: "briefcase", title: { tr: "Hizmet işletmeleri", en: "Service businesses" }, body: { tr: "Siz meşgulken arayanları karşılar, talepleri özetleyip size iletir.", en: "Greets callers while you're busy and hands you a summary of each request." } },
 ];
 
 export interface CompareRow {

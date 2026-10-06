@@ -2,10 +2,13 @@
 
 import { Icon } from "@/components/ui/icon";
 import { useLang } from "@/components/i18n/language-provider";
+import { getSector, typeLabel } from "@/lib/sectors";
 
 export interface Application {
   id: string;
   created_at: string;
+  sector: string;
+  /** business name (column kept from the clinic-only version) */
   clinic_name: string;
   contact_name: string;
   email: string;
@@ -18,16 +21,9 @@ export interface Application {
   locale: string | null;
 }
 
-const SPECIALTY: Record<string, { tr: string; en: string }> = {
-  hair: { tr: "Saç ekimi", en: "Hair transplant" },
-  dental: { tr: "Diş", en: "Dental" },
-  aesthetic: { tr: "Estetik", en: "Aesthetic" },
-  eye: { tr: "Göz", en: "Eye" },
-  other: { tr: "Diğer", en: "Other" },
-};
 const VOLUME: Record<string, string> = { lt50: "<50", "50-200": "50–200", "200-500": "200–500", gt500: "500+" };
 
-/** Pilot applications from /klinik, newest first. */
+/** Pilot applications from the /pilot sector pages, newest first. */
 export function ApplicationsView({ applications, failed }: { applications: Application[]; failed: boolean }) {
   const { lang } = useLang();
   const fmt = new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", {
@@ -44,7 +40,7 @@ export function ApplicationsView({ applications, failed }: { applications: Appli
         <div>
           <h1 className="font-display text-[20px] font-bold tracking-tight">{lang === "tr" ? "Pilot başvuruları" : "Pilot applications"}</h1>
           <p className="text-[13px] text-muted-foreground">
-            {lang === "tr" ? "/klinik sayfasındaki formdan gelen başvurular." : "Applications from the /klinik form."}
+            {lang === "tr" ? "/pilot sayfalarındaki formdan gelen başvurular." : "Applications from the /pilot forms."}
           </p>
         </div>
         <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
@@ -58,7 +54,7 @@ export function ApplicationsView({ applications, failed }: { applications: Appli
         </p>
       ) : applications.length === 0 ? (
         <div className="grid place-items-center rounded-lg border border-border bg-card/30 px-6 py-16 text-center text-[13px] text-muted-foreground">
-          {lang === "tr" ? "Henüz başvuru yok. /klinik sayfasının linkini paylaşın." : "No applications yet. Share the /klinik link."}
+          {lang === "tr" ? "Henüz başvuru yok. /pilot sayfalarının linkini paylaşın." : "No applications yet. Share the /pilot links."}
         </div>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
@@ -66,7 +62,7 @@ export function ApplicationsView({ applications, failed }: { applications: Appli
             <li key={a.id} className="rounded-lg border border-border bg-card/30 p-4">
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-violet-soft text-violet">
-                  <Icon name="stethoscope" className="h-4 w-4" />
+                  <Icon name={getSector(a.sector)?.icon ?? "building-2"} className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-semibold leading-tight">{a.clinic_name}</p>
@@ -79,7 +75,8 @@ export function ApplicationsView({ applications, failed }: { applications: Appli
               </div>
 
               <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10.5px]">
-                {a.specialty && <span className="rounded bg-muted px-1.5 py-0.5">{SPECIALTY[a.specialty]?.[lang] ?? a.specialty}</span>}
+                <span className="rounded bg-violet-soft px-1.5 py-0.5 text-violet">{getSector(a.sector)?.name[lang] ?? a.sector}</span>
+                {a.specialty && <span className="rounded bg-muted px-1.5 py-0.5">{typeLabel(a.sector, a.specialty)?.[lang] ?? a.specialty}</span>}
                 {a.monthly_inquiries && (
                   <span className="rounded bg-muted px-1.5 py-0.5">
                     {VOLUME[a.monthly_inquiries] ?? a.monthly_inquiries} {lang === "tr" ? "talep/ay" : "inquiries/mo"}

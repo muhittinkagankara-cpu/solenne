@@ -18,7 +18,7 @@ export default function MarketingLayout({
     { label: { tr: "Nasıl çalışır", en: "How it works" }, href: "/#how" },
     { label: { tr: "Fiyatlar", en: "Pricing" }, href: "/#pricing" },
     { label: { tr: "S.S.S.", en: "FAQ" }, href: "/#faq" },
-    { label: { tr: "Klinikler için", en: "For clinics" }, href: "/klinik" },
+    { label: { tr: "Sektörler", en: "Sectors" }, href: "/pilot" },
   ];
 
   return (

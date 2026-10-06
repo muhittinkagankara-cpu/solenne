@@ -358,13 +358,13 @@ function UseCases({ lang, t }: { lang: "tr" | "en"; t: (v: LL) => string }) {
       </div>
       <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {USE_CASES.map((u) => (
-          <div key={u.title.en} className="rounded-xl border border-border bg-card/30 p-5 transition-colors hover:border-cyan/40">
+          <Link key={u.title.en} href={u.href} className="rounded-xl border border-border bg-card/30 p-5 transition-colors hover:border-cyan/40">
             <span className="grid h-10 w-10 place-items-center rounded-lg bg-cyan-soft text-cyan">
               <Icon name={u.icon} className="h-5 w-5" />
             </span>
             <h3 className="mt-4 text-[15px] font-semibold">{t(u.title)}</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{t(u.body)}</p>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdmin } from "@/lib/supabase/server";
 import { ApplicationsView, type Application } from "./applications-view";
 
-/** Clinic pilot applications — only for ADMIN_EMAILS; everyone else gets a 404. */
+/** Pilot applications — only for ADMIN_EMAILS; everyone else gets a 404. */
 export default async function ApplicationsPage() {
   if (!(await isAdmin())) notFound();
 
@@ -11,7 +11,7 @@ export default async function ApplicationsPage() {
   const { data, error } = supabase
     ? await supabase
         .from("pilot_applications")
-        .select("id, created_at, clinic_name, contact_name, email, phone, city, specialty, monthly_inquiries, languages, message, locale")
+        .select("id, created_at, sector, clinic_name, contact_name, email, phone, city, specialty, monthly_inquiries, languages, message, locale")
         .order("created_at", { ascending: false })
         .limit(500)
     : { data: null, error: { message: "Supabase not configured" } };
