@@ -169,6 +169,7 @@ export function PilotPage({ slug }: { slug?: string }) {
             </h2>
             <ul className="mt-6 space-y-2.5">
               {[
+                { tr: "1 ay veya 200 dakika — hangisi önce dolarsa", en: "One month or 200 minutes — whichever comes first" },
                 { tr: "Kurulum ücreti yok, kredi kartı gerekmez", en: "No setup fee, no credit card" },
                 { tr: "Asistanı işletmenizin bilgileriyle birlikte hazırlıyoruz", en: "We prepare the assistant with your business's details" },
                 { tr: "Ay sonunda kaç talebin kurtarıldığını birlikte görüyoruz", en: "At month end we review how many requests were saved" },

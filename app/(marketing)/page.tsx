@@ -472,14 +472,16 @@ function Pricing({ t, tt, m, lang }: { t: (v: LL) => string; tt: (v: LL) => stri
           {lang === "tr" ? "Dakikaya göre, basit." : "Simple, by the minute."}
         </h2>
         <p className="mt-3 text-[15px] text-muted-foreground">
-          {lang === "tr" ? "Ücretsiz başla, büyüdükçe ölçeklendir. Kurulum ücreti yok." : "Start free, scale as you grow. No setup fees."}
+          {lang === "tr"
+            ? "1 ay veya 200 dakikalık ücretsiz pilotla başlayın. Kurulum ücreti yok. Fiyatlara KDV dahil değildir."
+            : "Start with a free pilot — one month or 200 minutes. No setup fees."}
         </p>
       </div>
 
       <div className="mt-12 grid gap-4 lg:grid-cols-3">
         {m.pricing.map((tier) => (
           <div
-            key={tier.name}
+            key={tier.name.en}
             className={cn(
               "relative flex flex-col rounded-2xl border bg-card/30 p-6",
               tier.featured ? "border-violet/60 shadow-pop" : "border-border",
@@ -490,13 +492,13 @@ function Pricing({ t, tt, m, lang }: { t: (v: LL) => string; tt: (v: LL) => stri
                 {lang === "tr" ? "En popüler" : "Most popular"}
               </span>
             )}
-            <h3 className="font-display text-[17px] font-bold">{tier.name}</h3>
+            <h3 className="font-display text-[17px] font-bold">{t(tier.name)}</h3>
             <p className="mt-1 text-[12.5px] text-muted-foreground">{t(tier.tagline)}</p>
             <p className="mt-4 flex items-end gap-1">
-              <span className="font-mono text-[34px] font-bold tabular-nums">{tier.price}</span>
-              {tier.period && <span className="mb-1.5 font-mono text-[13px] text-muted-foreground">{tier.period}</span>}
+              <span className="font-mono text-[34px] font-bold tabular-nums">{t(tier.price)}</span>
+              {tier.period && <span className="mb-1.5 font-mono text-[13px] text-muted-foreground">{t(tier.period)}</span>}
             </p>
-            <ul className="mt-5 space-y-2.5">
+            <ul className="mb-6 mt-5 space-y-2.5">
               {tier.features.map((f, i) => (
                 <li key={i} className="flex items-start gap-2 text-[13px]">
                   <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-violet" />
@@ -505,9 +507,9 @@ function Pricing({ t, tt, m, lang }: { t: (v: LL) => string; tt: (v: LL) => stri
               ))}
             </ul>
             <Link
-              href="/signup"
+              href="/pilot"
               className={cn(
-                "mt-6 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[14px] font-semibold transition-all hover:opacity-90 active:scale-[0.98]",
+                "mt-auto inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[14px] font-semibold transition-all hover:opacity-90 active:scale-[0.98]",
                 tier.featured ? "" : "border border-border bg-card hover:bg-muted",
               )}
               style={tier.featured ? { background: "var(--color-violet)", color: "var(--color-primary-foreground)" } : undefined}
