@@ -25,6 +25,10 @@ export interface Business {
   sip_username: string | null;
   vapi_sip_credential_id: string | null;
   vapi_phone_number_id: string | null;
+  plan: string;
+  monthly_minutes_limit: number;
+  suspended_at: string | null;
+  usage_warned_month: string | null;
   updated_at: string;
 }
 

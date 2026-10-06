@@ -52,7 +52,10 @@ export function TopNav({ showApplications = false, phone = null }: { showApplica
           {[
             ...appConfig.nav,
             ...(showApplications
-              ? [{ label: { tr: "Başvurular", en: "Applications" }, href: "/basvurular", icon: "inbox" }]
+              ? [
+                  { label: { tr: "Yönetim", en: "Admin" }, href: "/yonetim", icon: "shield" },
+                  { label: { tr: "Başvurular", en: "Applications" }, href: "/basvurular", icon: "inbox" },
+                ]
               : []),
           ].map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");

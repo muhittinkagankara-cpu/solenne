@@ -173,6 +173,13 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
               <Label htmlFor="password">{ui.password}</Label>
               <Input id="password" name="password" type="password" required minLength={6} autoComplete={isLogin ? "current-password" : "new-password"} placeholder="••••••••" defaultValue={live ? undefined : "demodemo"} />
             </div>
+            {live && isLogin && (
+              <p className="-mt-2 text-right text-[12.5px]">
+                <Link href="/sifremi-unuttum" className="text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                  {lang === "tr" ? "Şifremi unuttum" : "Forgot password?"}
+                </Link>
+              </p>
+            )}
             <Button type="submit" disabled={loading} className="w-full gap-2">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {isLogin ? ui.signIn : ui.getStarted}

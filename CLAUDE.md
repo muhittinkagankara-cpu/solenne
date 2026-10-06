@@ -60,7 +60,13 @@ own Vapi assistant, created by the setup wizard (`/kurulum`,
 `lib/assistant-template.ts`). `resolveCockpit()` (`lib/business.ts`) decides
 which assistant a request may read — owners only their own, admins
 (`ADMIN_EMAILS`) without a business the house assistant (`VAPI_ASSISTANT_ID`).
-Never read Vapi data without going through it. Dashboard KPIs, 7-day volume,
+Never read Vapi data without going through it. Usage limits: every finished call is
+recorded in `call_usage` by `/api/vapi/webhook`; `lib/usage.ts` warns at 80 %
+and switches the assistant to a short "can't help right now" config at 100 %
+(lifted by `/api/cron/daily` or the admin panel `/yonetim`). Plans live in
+`lib/plans.ts`. Data retention (`lib/retention.ts`, default 90 days) and account
+deletion (`lib/account.ts`, Settings) cover KVKK. Note: Vapi itself only serves
+~14 days of call history on the current plan. Dashboard KPIs, 7-day volume,
 outcomes, quality score and "needs attention" flags come from those calls. With no
 Vapi key the pages show an empty "not connected" state — there is no demo data.
 Shared call types/labels live in `lib/calls.ts`; landing-page content

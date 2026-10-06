@@ -48,7 +48,11 @@ const VOICE = {
 
 function transientAssistant(opts: { firstMessage: string; prompt: string; tools: { name: string; description: string }[]; query: string }) {
   const server = toolServer(opts.query);
+  const report = serverConfig();
+  const businessQuery = opts.query.split("&")[0]; // "b=<id>"
   return {
+    // end-of-call report → usage is counted against the business
+    ...(report ? { server: { ...report, url: `${report.url}?${businessQuery}&dir=outbound` }, serverMessages: ["end-of-call-report"] } : {}),
     firstMessage: opts.firstMessage,
     model: {
       provider: "openai",
@@ -66,6 +70,7 @@ function transientAssistant(opts: { firstMessage: string; prompt: string; tools:
     voice: VOICE,
     transcriber: { provider: "deepgram", model: "nova-2", language: "tr" },
     endCallFunctionEnabled: true,
+    maxDurationSeconds: 300,
     voicemailMessage: "",
     artifactPlan: { recordingEnabled: true },
   };

@@ -31,11 +31,14 @@ export function DashboardView({
   stats,
   assistant,
   attention,
+  usage,
 }: {
   connected: boolean;
   recent: CallRow[];
   /** calls flagged urgent / complaint / wants a person (last 7 days) */
   attention: CallRow[];
+  /** this month's plan usage (businesses only; the house assistant has none) */
+  usage: { used: number; limit: number; suspended: boolean } | null;
   live: CallRow[];
   stats: DashboardStats;
   assistant: AssistantInfo | null;
@@ -198,6 +201,9 @@ export function DashboardView({
             </section>
           </div>
 
+          {/* Plan usage */}
+          {usage && <UsageMeter usage={usage} lang={lang} />}
+
           {/* Usage this month */}
           <section className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border border-border bg-card/30 p-3">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "Bu ayki kullanım" : "Usage this month"}</p>
@@ -314,5 +320,37 @@ export function DashboardView({
         <TranscriptDrawer call={openCall} onClose={() => setOpenCall(null)} lang={lang} t={t} agentName={assistant?.name ?? "—"} />
       )}
     </div>
+  );
+}
+
+/** Minutes used vs the plan's monthly allowance, with warnings at 80 % and when paused. */
+function UsageMeter({ usage, lang }: { usage: { used: number; limit: number; suspended: boolean }; lang: "tr" | "en" }) {
+  const ratio = usage.limit > 0 ? usage.used / usage.limit : 1;
+  const pct = Math.min(100, Math.round(ratio * 100));
+  const tint = usage.suspended || ratio >= 1 ? "var(--color-missed)" : ratio >= 0.8 ? "var(--color-voicemail)" : "var(--color-violet)";
+  return (
+    <section className="rounded-lg border bg-card/30 p-3" style={{ borderColor: ratio >= 0.8 ? `color-mix(in oklch, ${tint} 45%, transparent)` : undefined }}>
+      <div className="mb-2 flex items-center justify-between">
+        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "Aylık dakika" : "Monthly minutes"}</p>
+        <p className="font-mono text-[12px] font-semibold tabular-nums">
+          {usage.used} / {usage.limit} {lang === "tr" ? "dk" : "min"}
+        </p>
+      </div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: tint }} />
+      </div>
+      {(usage.suspended || ratio >= 0.8) && (
+        <p className="mt-2 flex items-start gap-1.5 text-[12px]" style={{ color: tint }}>
+          <Icon name="alert-triangle" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {usage.suspended || ratio >= 1
+            ? lang === "tr"
+              ? "Bu ayki dakikalarınız doldu. Asistan ay sonuna kadar arayanlara kısa bir mesajla yanıt veriyor. Limitinizi artırmak için bize yazın."
+              : "This month's minutes are used up. Until the month ends the assistant answers with a short message. Contact us to raise your limit."
+            : lang === "tr"
+              ? `Dakikalarınızın %${pct}'i kullanıldı.`
+              : `${pct}% of your minutes are used.`}
+        </p>
+      )}
+    </section>
   );
 }

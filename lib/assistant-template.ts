@@ -5,6 +5,7 @@
  * stack (Turkish Azure voice, Deepgram TR, gpt-4.1-mini) that we measured at
  * ~$0.08/min.
  */
+import type { Business } from "@/lib/business";
 import type { L } from "@/lib/i18n/config";
 import { getSector } from "@/lib/sectors";
 
@@ -26,6 +27,29 @@ export interface SetupAnswers {
   openTime: string;
   closeTime: string;
 }
+
+/** Rebuilds the wizard answers from a saved business (to restore its assistant). */
+export function answersFromBusiness(b: Business): SetupAnswers {
+  return {
+    name: b.name,
+    sector: b.sector,
+    businessType: b.business_type,
+    city: b.city,
+    address: b.address,
+    hours: b.hours,
+    services: b.services,
+    extraInfo: b.extra_info,
+    collect: b.collect_fields,
+    calendarId: b.calendar_id,
+    slotMinutes: b.appointment_minutes,
+    openDays: b.open_days,
+    openTime: b.open_time,
+    closeTime: b.close_time,
+  };
+}
+
+/** No single call may run longer than this (runaway-cost guard). */
+export const MAX_CALL_SECONDS = 900;
 
 /** The business row id, used to route tool calls to the right calendar. */
 export interface BuildContext {
@@ -267,6 +291,7 @@ export function buildAssistantConfig(a: SetupAnswers, ctx?: BuildContext): Recor
     transcriber: { provider: "deepgram", model: "nova-2", language: "tr" },
     endCallMessage: "Aradığınız için teşekkürler, iyi günler dilerim.",
     endCallFunctionEnabled: true,
+    maxDurationSeconds: MAX_CALL_SECONDS,
     artifactPlan: { recordingEnabled: true },
     analysisPlan: ANALYSIS_PLAN,
     ...(serverConfig() ? { server: serverConfig(), serverMessages: ["end-of-call-report"] } : {}),

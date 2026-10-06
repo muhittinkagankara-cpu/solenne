@@ -1,6 +1,7 @@
 import { LIVE_STATUSES, OUTCOME_KEYS, needsAttention } from "@/lib/calls";
 import { resolveCockpit } from "@/lib/business";
 import { getVapiAssistant, getVapiCalls } from "@/lib/vapi";
+import { usageFor } from "@/lib/usage";
 import { SetupPrompt } from "@/components/app/setup-prompt";
 import { DashboardView, type DashboardStats } from "./dashboard-view";
 
@@ -14,9 +15,13 @@ function dayKey(d: Date) {
 
 /** The voice cockpit — every number here is computed from the owner's own Vapi calls. */
 export default async function DashboardPage() {
-  const { assistantId } = await resolveCockpit();
+  const { assistantId, business } = await resolveCockpit();
   if (!assistantId) return <SetupPrompt />;
-  const [calls, assistant] = await Promise.all([getVapiCalls(assistantId, 500), getVapiAssistant(assistantId)]);
+  const [calls, assistant, usage] = await Promise.all([
+    getVapiCalls(assistantId, 500),
+    getVapiAssistant(assistantId),
+    business ? usageFor(business) : Promise.resolve(null),
+  ]);
   const rows = calls ?? [];
   const now = new Date();
 
@@ -58,6 +63,7 @@ export default async function DashboardPage() {
       stats={stats}
       assistant={assistant}
       attention={last7.filter(needsAttention)}
+      usage={usage ? { used: usage.usedMinutes, limit: usage.limitMinutes, suspended: usage.suspended } : null}
     />
   );
 }

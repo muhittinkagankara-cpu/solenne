@@ -1,13 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { sendCallAlert } from "@/lib/alerts";
+import type { Business } from "@/lib/business";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { enforceLimit, recordCall } from "@/lib/usage";
 import { getVapiCall } from "@/lib/vapi";
 
 /**
- * Vapi server URL. Vapi posts an `end-of-call-report` when a call ends; if
- * the post-call analysis flagged the call (urgent / complaint / wants a
- * person) we email the assistant's owner. Authenticated with a shared secret
- * header set on the assistant (`server.headers`, see lib/assistant-template).
+ * Vapi server URL. On each `end-of-call-report`:
+ *  1. record the call's minutes against its business (usage limits),
+ *  2. warn / pause the assistant at 80 % / 100 % of the monthly limit,
+ *  3. email the owner if the call was flagged (urgent / complaint / person).
+ * Authenticated with a shared secret header set on every assistant.
+ * Outbound (transient) assistants pass `?b=<business>&dir=outbound`.
  */
 export async function POST(request: NextRequest) {
   const secret = process.env.VAPI_WEBHOOK_SECRET;
@@ -31,6 +36,24 @@ export async function POST(request: NextRequest) {
   }
   if (!call) return NextResponse.json({ ok: false, error: "call not found" }, { status: 404 });
 
-  const result = await sendCallAlert(call);
-  return NextResponse.json({ ok: true, alert: result });
+  // Which business: the transient assistant tells us (?b=), else look up its assistant.
+  const supabase = createAdminClient();
+  const qBusiness = request.nextUrl.searchParams.get("b");
+  const direction = request.nextUrl.searchParams.get("dir") === "outbound" ? "outbound" : "inbound";
+  const { data: business } = supabase
+    ? qBusiness
+      ? await supabase.from("businesses").select("*").eq("id", qBusiness).maybeSingle()
+      : call.agentId
+        ? await supabase.from("businesses").select("*").eq("vapi_assistant_id", call.agentId).maybeSingle()
+        : { data: null }
+    : { data: null };
+
+  let limit: string = "house";
+  if (business) {
+    await recordCall(business.id, call, direction);
+    limit = await enforceLimit(business as Business);
+  }
+
+  const alert = direction === "inbound" ? await sendCallAlert(call, business?.id) : null;
+  return NextResponse.json({ ok: true, limit, alert });
 }

@@ -39,5 +39,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/calls/:path*", "/agents/:path*", "/settings/:path*", "/basvurular/:path*", "/kurulum/:path*", "/bilgi/:path*", "/randevular/:path*"],
+  matcher: ["/dashboard/:path*", "/calls/:path*", "/agents/:path*", "/settings/:path*", "/basvurular/:path*", "/kurulum/:path*", "/bilgi/:path*", "/randevular/:path*", "/yonetim/:path*", "/sifre-yenile"],
 };

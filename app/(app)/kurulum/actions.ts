@@ -116,8 +116,12 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
   let assistantId = existing?.vapi_assistant_id ?? null;
 
   if (assistantId) {
-    const { error } = await updateVapiAssistant(assistantId, config);
-    if (error) return { status: "error", error: "vapi" };
+    // While over the monthly limit the assistant runs the short "can't help"
+    // config; the saved details apply automatically when the limit lifts.
+    if (!existing?.suspended_at) {
+      const { error } = await updateVapiAssistant(assistantId, config);
+      if (error) return { status: "error", error: "vapi" };
+    }
   } else {
     const { id, error } = await createVapiAssistant(config);
     if (error || !id) return { status: "error", error: "vapi" };
