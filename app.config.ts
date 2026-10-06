@@ -29,10 +29,9 @@ export interface Stat {
 }
 
 export interface PricingTier {
-  name: L;
-  /** TR shows TL (+KDV), EN shows USD — see the cost model in the pricing notes. */
-  price: L;
-  period?: L;
+  name: string;
+  price: string;
+  period?: string;
   tagline: L;
   features: L[];
   cta: L;
@@ -118,48 +117,10 @@ export const appConfig: AppConfig = {
       { value: "TR", label: { tr: "doğal Türkçe", en: "natural Turkish" } },
       { value: "100%", label: { tr: "transkriptli", en: "transcribed" } },
     ],
-    // Cost model (2026-10, measured on Vapi): ~$0.08/min all-in before telephony,
-    // planned at $0.10/min. Tiers target ~60–70% gross margin. FX used: $1 = 50 TL.
     pricing: [
-      {
-        name: { tr: "Başlangıç", en: "Starter" },
-        price: { tr: "2.490 ₺", en: "$49" },
-        period: { tr: "/ay", en: "/mo" },
-        tagline: { tr: "Küçük işletmeler için.", en: "For small businesses." },
-        features: [
-          { tr: "Ayda 150 dakika dahil", en: "150 minutes / month included" },
-          { tr: "1 asistan, 1 telefon numarası", en: "1 assistant, 1 phone number" },
-          { tr: "Transkript, ses kaydı & özet", en: "Transcripts, recordings & summaries" },
-          { tr: "Aşım: 15 ₺ / dakika", en: "Overage: $0.30 / minute" },
-        ],
-        cta: { tr: "Pilotla başla", en: "Start with a pilot" },
-      },
-      {
-        name: { tr: "Profesyonel", en: "Pro" },
-        price: { tr: "7.490 ₺", en: "$149" },
-        period: { tr: "/ay", en: "/mo" },
-        tagline: { tr: "Yoğun telefon trafiği olanlar için.", en: "For busy phone lines." },
-        features: [
-          { tr: "Başlangıç'taki her şey", en: "Everything in Starter" },
-          { tr: "Ayda 500 dakika dahil", en: "500 minutes / month included" },
-          { tr: "Aşım: 14 ₺ / dakika", en: "Overage: $0.28 / minute" },
-        ],
-        cta: { tr: "Pilotla başla", en: "Start with a pilot" },
-        featured: true,
-      },
-      {
-        name: { tr: "İşletme", en: "Business" },
-        price: { tr: "19.990 ₺", en: "$399" },
-        period: { tr: "/ay", en: "/mo" },
-        tagline: { tr: "Yüksek hacimli operasyonlar için.", en: "For high-volume operations." },
-        features: [
-          { tr: "Profesyonel'deki her şey", en: "Everything in Pro" },
-          { tr: "Ayda 1.500 dakika dahil", en: "1,500 minutes / month included" },
-          { tr: "Aşım: 13 ₺ / dakika", en: "Overage: $0.25 / minute" },
-          { tr: "Özel destek", en: "Dedicated support" },
-        ],
-        cta: { tr: "Bize ulaşın", en: "Contact us" },
-      },
+      { name: "Starter", price: "$0", period: "/mo", tagline: { tr: "Bir ajanı ücretsiz dene.", en: "Try one agent, free." }, features: [{ tr: "1 sesli ajan", en: "1 voice agent" }, { tr: "Ayda 60 dakika", en: "60 minutes / month" }, { tr: "1 telefon numarası", en: "1 phone number" }, { tr: "Transkript & özet", en: "Transcripts & summaries" }], cta: { tr: "Ücretsiz başla", en: "Start free" } },
+      { name: "Growth", price: "$99", period: "/mo", tagline: { tr: "Büyüyen ekipler için.", en: "For growing teams." }, features: [{ tr: "Starter'daki her şey", en: "Everything in Starter" }, { tr: "5 sesli ajan", en: "5 voice agents" }, { tr: "Ayda 2.000 dakika", en: "2,000 minutes / month" }, { tr: "Ses kayıtları & özetler", en: "Recordings & summaries" }], cta: { tr: "Growth'a geç", en: "Go Growth" }, featured: true },
+      { name: "Scale", price: "$399", period: "/mo", tagline: { tr: "Yüksek hacimli operasyonlar için.", en: "For high-volume ops." }, features: [{ tr: "Growth'taki her şey", en: "Everything in Growth" }, { tr: "Sınırsız ajan", en: "Unlimited agents" }, { tr: "Ayda 12.000 dakika", en: "12,000 minutes / month" }, { tr: "Özel destek", en: "Dedicated support" }], cta: { tr: "Satışa ulaş", en: "Contact sales" } },
     ],
     faq: [
       { q: { tr: "Ajan gerçekten insan gibi mi konuşuyor?", en: "Does the agent really sound human?" }, a: { tr: "Doğal bir Türkçe sesle, akıcı ve kısa cümlelerle konuşur; arayan sözünü kesebilir. Yine de bir yapay zekâdır ve sorulursa bunu açıkça söyler.", en: "It speaks in a natural Turkish voice with short, fluent sentences, and callers can interrupt it. It is still an AI, and says so if asked." } },
