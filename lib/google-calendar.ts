@@ -184,6 +184,12 @@ export async function listEvents(calendarId: string, from: Date, to: Date, q?: s
     .map((e) => ({ id: e.id, summary: e.summary, description: e.description, start: new Date(e.start!.dateTime!) }));
 }
 
+/** Does this event still exist (and isn't cancelled)? */
+export async function eventExists(calendarId: string, eventId: string): Promise<boolean> {
+  const { data } = await gcal<{ status?: string }>(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, { method: "GET" });
+  return Boolean(data && data.status !== "cancelled");
+}
+
 /** Deletes an event (used by tests / cancellations). */
 export async function deleteEvent(calendarId: string, eventId: string) {
   const { status } = await gcal(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, { method: "DELETE" });

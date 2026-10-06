@@ -258,3 +258,18 @@ export async function updateVapiAssistant(id: string, config: Record<string, unk
   const res = await vapiWrite<{ id: string }>("PATCH", `/assistant/${id}`, config);
   return { error: res.error };
 }
+
+/** Phone number used for outbound calls (reminders, waitlist). Must be able to dial Turkey (e.g. an imported +90 SIP number). */
+export const outboundPhoneNumberId = () => process.env.VAPI_OUTBOUND_PHONE_NUMBER_ID || null;
+
+/** Places an outbound call with an inline (transient) assistant. Returns the call id. */
+export async function startOutboundCall(opts: { assistant: Record<string, unknown>; customerNumber: string; customerName?: string }) {
+  const phoneNumberId = outboundPhoneNumberId();
+  if (!phoneNumberId) return { error: "no-outbound-number" as const };
+  const res = await vapiWrite<{ id: string }>("POST", "/call", {
+    phoneNumberId,
+    customer: { number: opts.customerNumber, ...(opts.customerName ? { name: opts.customerName } : {}) },
+    assistant: opts.assistant,
+  });
+  return { id: res.data?.id, error: res.error };
+}

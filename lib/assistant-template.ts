@@ -102,7 +102,7 @@ Yalnızca yukarıdaki bilgileri kullan. Burada olmayan hiçbir bilgiyi (fiyat, k
 2. Bir talep varsa şu bilgileri sırayla al: ${collect.length ? collect.join("; ") : "ad-soyad ve telefon numarası"}.
 ${
   withCalendar
-    ? `3. Randevu isteniyorsa: önce check_availability aracıyla o günün boş saatlerine bak ve arayana en fazla 3 seçenek öner. Arayan bir saat seçince bilgileri tekrar edip onay al, sonra book_appointment ile randevuyu oluştur ve sonucu arayana söyle. Araç bir saatin dolu olduğunu söylerse başka saat öner. Takvime ulaşılamazsa talebi not al ve ekibin teyit edeceğini söyle.`
+    ? `3. Randevu isteniyorsa: önce check_availability aracıyla o günün boş saatlerine bak ve arayana en fazla 3 seçenek öner. Arayan bir saat seçince bilgileri tekrar edip onay al. Randevuyu oluşturmadan hemen önce sor: "Randevunuzdan bir gün önce hatırlatma için sizi arayabilir miyiz?" Cevabını reminder_consent olarak (evet ise true, hayır ise false) book_appointment'a ver ve randevuyu oluştur; sonucu arayana söyle. Arayan hayır derse ısrar etme. Araç bir saatin dolu olduğunu söylerse başka saat öner. İstediği gün tamamen doluysa bekleme listesini öner: kabul ederse "Yer açılırsa sizi arayabilir miyiz?" diye izin iste; evet derse join_waitlist ile ekle, hayır derse sadece talebi not al. Takvime ulaşılamazsa talebi not al ve ekibin teyit edeceğini söyle.`
     : `3. Talebi kısaca tekrar edip onayla ve ekibin kısa süre içinde dönüş yapacağını söyle.`
 }
 4. Cevabını bilmediğin bir soru gelirse uydurma; soruyu not aldığını ve ekibe ileteceğini söyle.
@@ -204,8 +204,28 @@ export function calendarTools(ctx: BuildContext) {
             phone: { type: "string", description: "Arayanın telefon numarası" },
             service: { type: "string", description: "İstenen hizmet / tedavi (varsa)" },
             notes: { type: "string", description: "Ek notlar (varsa)" },
+            reminder_consent: { type: "boolean", description: "Arayan bir gün önce hatırlatma araması yapılmasına AÇIKÇA izin verdi mi? Sormadıysan ya da hayır dediyse false." },
           },
-          required: ["date", "time", "name"],
+          required: ["date", "time", "name", "reminder_consent"],
+        },
+      },
+      server: toolServer,
+    },
+    {
+      type: "function",
+      function: {
+        name: "join_waitlist",
+        description: "İstenen gün doluysa ve arayan yer açılınca aranmaya izin verdiyse onu o günün bekleme listesine ekler.",
+        parameters: {
+          type: "object",
+          properties: {
+            date: { type: "string", description: "İstenen tarih, YYYY-AA-GG" },
+            name: { type: "string", description: "Arayanın adı soyadı" },
+            phone: { type: "string", description: "Aranacak telefon numarası" },
+            service: { type: "string", description: "İstenen hizmet (varsa)" },
+            call_consent: { type: "boolean", description: "Yer açılınca aranmaya AÇIKÇA izin verdi mi?" },
+          },
+          required: ["date", "name", "phone", "call_consent"],
         },
       },
       server: toolServer,

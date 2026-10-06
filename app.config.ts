@@ -135,6 +135,7 @@ export const appConfig: AppConfig = {
     { label: { tr: "Kokpit", en: "Cockpit" }, href: "/dashboard", icon: "radio" },
     { label: { tr: "Aramalar", en: "Calls" }, href: "/calls", icon: "phone" },
     { label: { tr: "Asistan", en: "Assistant" }, href: "/agents", icon: "bot" },
+    { label: { tr: "Randevular", en: "Appointments" }, href: "/randevular", icon: "calendar-days" },
     { label: { tr: "Bilgi boşlukları", en: "Knowledge gaps" }, href: "/bilgi", icon: "lightbulb" },
     { label: { tr: "Ayarlar", en: "Settings" }, href: "/settings", icon: "settings" },
   ],
