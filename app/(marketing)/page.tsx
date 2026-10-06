@@ -27,7 +27,7 @@ export default function LandingPage() {
       <UseCases lang={lang} t={t} />
       <Comparison lang={lang} t={t} />
       <Testimonials t={t} lang={lang} />
-      <Pricing t={t} tt={tt} m={m} lang={lang} />
+      <Pricing t={t} m={m} lang={lang} />
       <Faq t={t} lang={lang} />
       <FinalCta lang={lang} />
     </>
@@ -250,7 +250,7 @@ function LiveDemo({ lang }: { lang: "tr" | "en" }) {
             )}
             {shown === 0 && !calling && (
               <p className="grid h-[160px] place-items-center text-center text-[12.5px] text-muted-foreground">
-                {lang === "tr" ? "Demoyu başlatmak için “Ara”ya bas." : "Hit “Call” to start the demo."}
+                {lang === "tr" ? "Örneği başlatmak için “Ara”ya bas." : "Hit “Call” to play the example."}
               </p>
             )}
             {done && (
@@ -463,7 +463,7 @@ function Testimonials({ t, lang }: { t: (v: LL) => string; lang: "tr" | "en" }) 
 }
 
 /* ═══════════════════════════ PRICING ═══════════════════════════ */
-function Pricing({ t, tt, m, lang }: { t: (v: LL) => string; tt: (v: LL) => string; m: typeof appConfig.marketing; lang: "tr" | "en" }) {
+function Pricing({ t, m, lang }: { t: (v: LL) => string; m: typeof appConfig.marketing; lang: "tr" | "en" }) {
   return (
     <section id="pricing" className="mx-auto max-w-6xl px-4 py-20">
       <div className="mx-auto max-w-2xl text-center">
@@ -600,7 +600,7 @@ function BuilderShowcase({ lang }: { lang: "tr" | "en" }) {
         </div>
 
         <div className="order-1 lg:order-2">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-violet">{lang === "tr" ? "Ajan oluşturucu" : "Agent builder"}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-violet">{lang === "tr" ? "Kurulum sihirbazı" : "Setup wizard"}</p>
           <h2 className="mt-2 font-display text-[30px] font-bold leading-tight tracking-tight sm:text-[38px]">
             {lang === "tr" ? "Düz cümlelerle tarif et," : "Describe it in plain words,"}{" "}
             <span className="display-accent">{lang === "tr" ? "kodla değil." : "not code."}</span>
@@ -611,7 +611,7 @@ function BuilderShowcase({ lang }: { lang: "tr" | "en" }) {
               : "Write in plain words what the assistant should do, how to greet and what to ask. Solenne follows those instructions on every call."}
           </p>
           <Link href="/signup" className="mt-6 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-[14px] font-semibold transition-all hover:opacity-90 active:scale-[0.98]" style={{ background: "var(--color-violet)", color: "var(--color-primary-foreground)" }}>
-            {lang === "tr" ? "Ajanını oluştur" : "Build your agent"}
+            {lang === "tr" ? "Asistanını oluştur" : "Build your assistant"}
             <Icon name="arrow-right" className="h-4 w-4" />
           </Link>
         </div>

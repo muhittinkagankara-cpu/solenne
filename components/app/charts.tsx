@@ -82,15 +82,16 @@ export function Donut({
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
-  let offset = 0;
+  // Where each segment starts along the ring (cumulative arc lengths).
+  const starts = segments.map((_, i) => segments.slice(0, i).reduce((s, x) => s + (x.value / total) * c, 0));
 
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={className} aria-hidden>
       <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-        {segments.map((s) => {
-          const frac = s.value / total;
-          const dash = frac * c;
-          const seg = (
+        {segments.map((s, i) => {
+          const dash = (s.value / total) * c;
+          const offset = starts[i];
+          return (
             <circle
               key={s.key}
               cx={size / 2}
@@ -104,8 +105,6 @@ export function Donut({
               strokeLinecap="butt"
             />
           );
-          offset += dash;
-          return seg;
         })}
       </g>
       <text x="50%" y="46%" textAnchor="middle" fontSize="26" fontWeight="700" fontFamily="var(--font-mono)" fill="var(--color-foreground)">

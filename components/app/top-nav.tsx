@@ -13,14 +13,14 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * The dark cockpit top nav: logo + tab nav + search + number + user.
+ * The dark cockpit top nav: logo + tab nav + number + user.
  * `showApplications` adds the admin-only pilot applications tab; `phone` is the
  * signed-in business's own number.
  */
 export function TopNav({ showApplications = false, phone = null }: { showApplications?: boolean; phone?: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t, lang, ui } = useLang();
+  const { t, ui } = useLang();
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -78,13 +78,6 @@ export function TopNav({ showApplications = false, phone = null }: { showApplica
 
         {/* Right cluster */}
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Search */}
-          <div className="hidden h-8 w-56 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] text-muted-foreground xl:flex">
-            <Icon name="search" className="h-3.5 w-3.5" />
-            <span>{lang === "tr" ? "Arama veya ajan ara…" : "Search calls or agents…"}</span>
-            <kbd className="ml-auto rounded border border-border bg-muted px-1.5 text-[10px] font-semibold">/</kbd>
-          </div>
-
           <LanguageToggle className="hidden sm:inline-flex" />
 
           {/* Active number pill */}

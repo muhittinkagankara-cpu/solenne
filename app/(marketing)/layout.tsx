@@ -6,6 +6,7 @@ import appConfig from "@/app.config";
 import { Logo, LogoMark } from "@/components/ui/logo";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useLang } from "@/components/i18n/language-provider";
+import { SECTORS } from "@/lib/sectors";
 
 export default function MarketingLayout({
   children,
@@ -48,7 +49,7 @@ export default function MarketingLayout({
               className="glow-pulse inline-flex items-center gap-1.5 rounded-md border border-violet/50 bg-violet-soft px-3 py-1.5 text-[13.5px] font-semibold text-violet transition-colors hover:border-violet/80 hover:bg-violet/15"
             >
               <PhoneGlyph />
-              {lang === "tr" ? "Bir numara al" : "Get a number"}
+              {lang === "tr" ? "Ücretsiz deneyin" : "Try it free"}
             </Link>
             <button
               aria-label="Menu"
@@ -87,35 +88,49 @@ function PhoneGlyph() {
 
 function SiteFooter() {
   const { lang } = useLang();
-  const cols: { title: string; items: string[] }[] = [
-    { title: lang === "tr" ? "Ürün" : "Product", items: [lang === "tr" ? "Aramalar" : "Calls", lang === "tr" ? "Ajanlar" : "Agents", lang === "tr" ? "Takvim" : "Calendar", "API"] },
-    { title: lang === "tr" ? "Kullanım" : "Use cases", items: [lang === "tr" ? "Klinikler" : "Clinics", lang === "tr" ? "Emlak" : "Real estate", lang === "tr" ? "Restoranlar" : "Restaurants", lang === "tr" ? "Ajanslar" : "Agencies"] },
-    { title: lang === "tr" ? "Şirket" : "Company", items: [lang === "tr" ? "Hakkımızda" : "About", "Blog", lang === "tr" ? "Kariyer" : "Careers", lang === "tr" ? "İletişim" : "Contact"] },
-    { title: lang === "tr" ? "Yasal" : "Legal", items: [lang === "tr" ? "Şartlar" : "Terms", lang === "tr" ? "Gizlilik" : "Privacy", "DPA"] },
+  const t = (v: { tr: string; en: string }) => v[lang];
+  // Only links that lead somewhere real.
+  const cols: { title: string; items: { label: string; href: string }[] }[] = [
+    {
+      title: t({ tr: "Ürün", en: "Product" }),
+      items: [
+        { label: t({ tr: "Özellikler", en: "Features" }), href: "/#features" },
+        { label: t({ tr: "Nasıl çalışır", en: "How it works" }), href: "/#how" },
+        { label: t({ tr: "Fiyatlar", en: "Pricing" }), href: "/#pricing" },
+        { label: t({ tr: "S.S.S.", en: "FAQ" }), href: "/#faq" },
+      ],
+    },
+    {
+      title: t({ tr: "Sektörler", en: "Sectors" }),
+      items: SECTORS.map((s) => ({ label: t(s.name), href: `/pilot/${s.slug}` })),
+    },
+    {
+      title: t({ tr: "Hesap", en: "Account" }),
+      items: [
+        { label: t({ tr: "Pilot başvurusu", en: "Pilot application" }), href: "/pilot" },
+        { label: t({ tr: "Kayıt ol", en: "Sign up" }), href: "/signup" },
+        { label: t({ tr: "Giriş yap", en: "Sign in" }), href: "/login" },
+      ],
+    },
   ];
   return (
     <footer className="border-t border-border">
       <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <Logo />
-            <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted-foreground">
-              {lang === "tr"
-                ? "İnsan gibi konuşan, hiçbir aramayı kaçırmayan AI sesli telefon ajanları."
-                : "AI voice phone agents that sound human and never miss a call."}
-            </p>
-            <div className="mt-4 flex items-center gap-2">
-              {["X", "TG", "LI", "GH"].map((s) => (
-                <span key={s} className="grid h-7 w-7 place-items-center rounded-md border border-border text-[10px] font-semibold text-muted-foreground transition-colors hover:border-violet/50 hover:text-foreground">{s}</span>
-              ))}
-            </div>
+            <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted-foreground">{t(appConfig.tagline)}</p>
           </div>
           {cols.map((c) => (
             <div key={c.title}>
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{c.title}</p>
               <ul className="mt-3 space-y-2">
                 {c.items.map((it) => (
-                  <li key={it}><a href="#" className="text-[13px] text-muted-foreground transition-colors hover:text-foreground">{it}</a></li>
+                  <li key={it.href}>
+                    <Link href={it.href} className="text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+                      {it.label}
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </div>
@@ -124,11 +139,9 @@ function SiteFooter() {
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 sm:flex-row">
           <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <LogoMark className="h-4 w-4" />
-            © {new Date().getFullYear()} {appConfig.name} · {appConfig.domain}
+            © {new Date().getFullYear()} {appConfig.name}
           </div>
-          <p className="font-mono text-[11px] text-muted-foreground">
-            {lang === "tr" ? "İnsan gibi konuşur. Hiçbir aramayı kaçırmaz." : "Sounds human. Never misses a call."}
-          </p>
+          <p className="font-mono text-[11px] text-muted-foreground">{t({ tr: "Türkçe konuşan AI telefon asistanı", en: "A Turkish-speaking AI phone assistant" })}</p>
         </div>
       </div>
     </footer>
