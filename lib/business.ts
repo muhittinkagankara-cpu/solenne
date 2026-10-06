@@ -16,6 +16,11 @@ export interface Business {
   collect_fields: string[];
   vapi_assistant_id: string | null;
   phone_number: string | null;
+  calendar_id: string | null;
+  appointment_minutes: number;
+  open_days: number[];
+  open_time: string;
+  close_time: string;
   updated_at: string;
 }
 

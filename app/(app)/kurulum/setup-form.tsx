@@ -20,19 +20,36 @@ export interface SetupDefaults {
   services: string;
   extra: string;
   collect: string[];
+  calendarId: string;
+  slotMinutes: number;
+  openDays: number[];
+  openTime: string;
+  closeTime: string;
 }
+
+const WEEKDAYS: { value: number; label: LL }[] = [
+  { value: 1, label: { tr: "Pzt", en: "Mon" } },
+  { value: 2, label: { tr: "Sal", en: "Tue" } },
+  { value: 3, label: { tr: "Çar", en: "Wed" } },
+  { value: 4, label: { tr: "Per", en: "Thu" } },
+  { value: 5, label: { tr: "Cum", en: "Fri" } },
+  { value: 6, label: { tr: "Cmt", en: "Sat" } },
+  { value: 7, label: { tr: "Paz", en: "Sun" } },
+];
 
 const inputCls =
   "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Plain-language business details → the business's own phone assistant. */
-export function SetupForm({ defaults }: { defaults: SetupDefaults | null }) {
+export function SetupForm({ defaults, calendarEmail }: { defaults: SetupDefaults | null; calendarEmail: string | null }) {
   const { lang } = useLang();
   const t = (v: LL) => v[lang];
   const editing = Boolean(defaults);
   const [sectorSlug, setSectorSlug] = useState(defaults?.sector ?? "");
   const [name, setName] = useState(defaults?.name ?? "");
   const [collect, setCollect] = useState<string[]>(defaults?.collect ?? []);
+  const [openDays, setOpenDays] = useState<number[]>(defaults?.openDays ?? [1, 2, 3, 4, 5, 6]);
+  const [copied, setCopied] = useState(false);
   const [state, action, pending] = useActionState<SetupState, FormData>(saveSetup, { status: "idle" });
   const sector = getSector(sectorSlug);
 
@@ -45,6 +62,10 @@ export function SetupForm({ defaults }: { defaults: SetupDefaults | null }) {
   const errorText =
     state.error === "invalid"
       ? t({ tr: "İşletme adı ve sektör gerekli.", en: "Business name and sector are required." })
+      : state.error === "hours"
+        ? t({ tr: "Açılış saati kapanıştan önce olmalı.", en: "Opening time must be before closing time." })
+        : state.error === "calendar"
+          ? t({ tr: "Takvime erişilemedi. Takvimi aşağıdaki adresle 'Etkinliklerde değişiklik yapma' izniyle paylaştığınızdan ve takvim kimliğini doğru yazdığınızdan emin olun.", en: "Couldn't access the calendar. Make sure it's shared with the address below with 'Make changes to events' and the calendar ID is right." })
       : state.error === "vapi"
         ? t({ tr: "Asistan oluşturulamadı. Lütfen biraz sonra tekrar deneyin.", en: "Couldn't create the assistant. Please try again shortly." })
         : state.error === "db" || state.error === "auth"
@@ -137,6 +158,88 @@ export function SetupForm({ defaults }: { defaults: SetupDefaults | null }) {
                 </label>
               );
             })}
+          </div>
+        </Section>
+
+        {/* 4 · hours + calendar */}
+        <Section n={4} title={t({ tr: "Çalışma düzeni ve takvim", en: "Hours & calendar" })}>
+          <div className="space-y-1.5">
+            <span className="text-[13px] font-medium">{t({ tr: "Açık günler", en: "Open days" })}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAYS.map((d) => {
+                const on = openDays.includes(d.value);
+                return (
+                  <label key={d.value} className={cn("inline-flex w-12 cursor-pointer justify-center rounded-md border py-1.5 text-[12.5px] transition-colors", on ? "border-violet/60 bg-violet-soft text-violet" : "border-border bg-card text-muted-foreground")}>
+                    <input
+                      type="checkbox"
+                      name="openDays"
+                      value={d.value}
+                      checked={on}
+                      onChange={() => setOpenDays((x) => (on ? x.filter((v) => v !== d.value) : [...x, d.value].sort()))}
+                      className="sr-only"
+                    />
+                    {t(d.label)}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label={t({ tr: "Açılış", en: "Opens" })}>
+              <input type="time" name="openTime" defaultValue={defaults?.openTime ?? "09:00"} className={inputCls} />
+            </Field>
+            <Field label={t({ tr: "Kapanış", en: "Closes" })}>
+              <input type="time" name="closeTime" defaultValue={defaults?.closeTime ?? "18:00"} className={inputCls} />
+            </Field>
+            <Field label={t({ tr: "Randevu süresi", en: "Appointment length" })}>
+              <select name="slotMinutes" defaultValue={String(defaults?.slotMinutes ?? 30)} className={inputCls}>
+                {[15, 20, 30, 45, 60, 90, 120].map((m) => (
+                  <option key={m} value={m}>{m} {t({ tr: "dk", en: "min" })}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
+          <div className="rounded-lg border border-border bg-background/60 p-3">
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+              <Icon name="calendar-check" className="h-4 w-4 text-violet" />
+              {t({ tr: "Google Takvim bağla (isteğe bağlı)", en: "Connect Google Calendar (optional)" })}
+            </p>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              {t({
+                tr: "Bağlarsanız asistan boş saatleri kontrol edip randevuyu doğrudan takviminize yazar. Bağlamazsanız sadece talebi not alır.",
+                en: "Connected, the assistant checks free slots and books straight into your calendar. Otherwise it only takes requests.",
+              })}
+            </p>
+            {calendarEmail ? (
+              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[12.5px] leading-snug">
+                <li>{t({ tr: "Google Takvim'i bilgisayardan açın, sol taraftaki takviminizin yanındaki ⋮ → Ayarlar ve paylaşım.", en: "Open Google Calendar on a computer, ⋮ next to your calendar → Settings and sharing." })}</li>
+                <li>
+                  {t({ tr: "“Belirli kişilerle paylaş” → Kişi ekle → şu adresi yapıştırın:", en: "“Share with specific people” → Add people → paste this address:" })}
+                  <span className="mt-1 flex items-center gap-2">
+                    <code className="truncate rounded bg-muted px-2 py-1 font-mono text-[11.5px]">{calendarEmail}</code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(calendarEmail).then(() => setCopied(true), () => {});
+                      }}
+                      className="shrink-0 rounded-md border border-border px-2 py-1 text-[11.5px] transition-colors hover:bg-muted"
+                    >
+                      {copied ? t({ tr: "Kopyalandı", en: "Copied" }) : t({ tr: "Kopyala", en: "Copy" })}
+                    </button>
+                  </span>
+                </li>
+                <li>{t({ tr: "İzin olarak “Etkinliklerde değişiklik yapma”yı seçip Gönder'e basın.", en: "Choose “Make changes to events” and press Send." })}</li>
+                <li>{t({ tr: "Aynı sayfada “Takvimi entegre et” bölümündeki Takvim kimliğini aşağıya yazın (kişisel takvimde genelde Gmail adresinizdir).", en: "Copy the Calendar ID from “Integrate calendar” on the same page (usually your Gmail address for your main calendar)." })}</li>
+              </ol>
+            ) : (
+              <p className="mt-2 text-[12px] text-destructive">{t({ tr: "Takvim bağlantısı sunucuda yapılandırılmamış.", en: "Calendar connection isn't configured on the server." })}</p>
+            )}
+            <div className="mt-3">
+              <Field label={t({ tr: "Takvim kimliği", en: "Calendar ID" })} hint={t({ tr: "Boş bırakırsanız takvim bağlanmaz.", en: "Leave empty to skip the calendar." })}>
+                <input name="calendarId" type="email" defaultValue={defaults?.calendarId} disabled={!calendarEmail} className={inputCls} placeholder="ornek@gmail.com" />
+              </Field>
+            </div>
           </div>
         </Section>
 

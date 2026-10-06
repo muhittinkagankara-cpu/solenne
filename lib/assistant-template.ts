@@ -18,6 +18,18 @@ export interface SetupAnswers {
   services: string | null;
   extraInfo: string | null;
   collect: string[];
+  /** Google Calendar to book into (shared with our service account); null = take requests only */
+  calendarId: string | null;
+  slotMinutes: number;
+  /** ISO weekdays 1–7 */
+  openDays: number[];
+  openTime: string;
+  closeTime: string;
+}
+
+/** The business row id, used to route tool calls to the right calendar. */
+export interface BuildContext {
+  businessId: string;
 }
 
 /** What the assistant can ask the caller for. `prompt` is how the instruction reads. */
@@ -57,7 +69,7 @@ const SECTOR_RULES: Record<string, string[]> = {
 
 const clip = (s: string | null | undefined, max: number) => (s ?? "").trim().slice(0, max);
 
-export function buildSystemPrompt(a: SetupAnswers): string {
+export function buildSystemPrompt(a: SetupAnswers, withCalendar = false): string {
   const sector = getSector(a.sector);
   const typeLabel = sector?.types.find((t) => t.value === a.businessType)?.label.tr;
   const what = [typeLabel ?? sector?.name.tr, clip(a.city, 80)].filter(Boolean).join(", ");
@@ -88,12 +100,23 @@ Yalnızca yukarıdaki bilgileri kullan. Burada olmayan hiçbir bilgiyi (fiyat, k
 # Görevlerin
 1. Arayanın neden aradığını anla.
 2. Bir talep varsa şu bilgileri sırayla al: ${collect.length ? collect.join("; ") : "ad-soyad ve telefon numarası"}.
-3. Talebi kısaca tekrar edip onayla ve ekibin kısa süre içinde dönüş yapacağını söyle.
+${
+  withCalendar
+    ? `3. Randevu isteniyorsa: önce check_availability aracıyla o günün boş saatlerine bak ve arayana en fazla 3 seçenek öner. Arayan bir saat seçince bilgileri tekrar edip onay al, sonra book_appointment ile randevuyu oluştur ve sonucu arayana söyle. Araç bir saatin dolu olduğunu söylerse başka saat öner. Takvime ulaşılamazsa talebi not al ve ekibin teyit edeceğini söyle.`
+    : `3. Talebi kısaca tekrar edip onayla ve ekibin kısa süre içinde dönüş yapacağını söyle.`
+}
 4. Cevabını bilmediğin bir soru gelirse uydurma; soruyu not aldığını ve ekibe ileteceğini söyle.
 5. Şikâyet ya da acil bir durum varsa bilgileri al, ekibin öncelikle döneceğini söyle.
 6. Görüşmeyi nazikçe kapat: "Aradığınız için teşekkürler, iyi günler dilerim."
 
-# Kurallar
+${
+  withCalendar
+    ? `# Tarih
+Bugün: {{"now" | date: "%Y-%m-%d %A", "Europe/Istanbul"}} (İstanbul saati). "Yarın", "salı" gibi ifadeleri bu tarihe göre YYYY-AA-GG biçimine çevirerek araçlara ver; saatleri SS:DD biçiminde ver.
+
+`
+    : ""
+}# Kurallar
 - Kişisel verileri yalnızca talebi iletmek için iste.
 ${rules.map((r) => `- ${r}`).join("\n")}`.trim();
 }
@@ -148,8 +171,51 @@ export function serverConfig(): Record<string, unknown> | undefined {
   return { url: `${base.replace(/\/$/, "")}/api/vapi/webhook`, headers: { "x-solenne-secret": secret } };
 }
 
+/** check_availability + book_appointment, served by /api/vapi/tools for this business. */
+export function calendarTools(ctx: BuildContext) {
+  const server = serverConfig();
+  if (!server) return null;
+  const toolServer = { ...server, url: String(server.url).replace(/\/webhook$/, `/tools?b=${ctx.businessId}`) };
+  return [
+    {
+      type: "function",
+      function: {
+        name: "check_availability",
+        description: "Bir gün için takvimdeki boş randevu saatlerini getirir. Saat önermeden önce mutlaka çağır.",
+        parameters: {
+          type: "object",
+          properties: { date: { type: "string", description: "Tarih, YYYY-AA-GG (ör. 2026-10-14)" } },
+          required: ["date"],
+        },
+      },
+      server: toolServer,
+    },
+    {
+      type: "function",
+      function: {
+        name: "book_appointment",
+        description: "Arayan onayladıktan sonra randevuyu takvime yazar.",
+        parameters: {
+          type: "object",
+          properties: {
+            date: { type: "string", description: "Tarih, YYYY-AA-GG" },
+            time: { type: "string", description: "Saat, SS:DD (check_availability'nin verdiği saatlerden biri)" },
+            name: { type: "string", description: "Arayanın adı soyadı" },
+            phone: { type: "string", description: "Arayanın telefon numarası" },
+            service: { type: "string", description: "İstenen hizmet / tedavi (varsa)" },
+            notes: { type: "string", description: "Ek notlar (varsa)" },
+          },
+          required: ["date", "time", "name"],
+        },
+      },
+      server: toolServer,
+    },
+  ];
+}
+
 /** Full Vapi assistant config for a business. */
-export function buildAssistantConfig(a: SetupAnswers): Record<string, unknown> {
+export function buildAssistantConfig(a: SetupAnswers, ctx?: BuildContext): Record<string, unknown> {
+  const tools = a.calendarId && ctx ? calendarTools(ctx) : null;
   return {
     name: clip(a.name, 40) || "Solenne",
     firstMessage: buildFirstMessage(a),
@@ -157,7 +223,9 @@ export function buildAssistantConfig(a: SetupAnswers): Record<string, unknown> {
       provider: "openai",
       model: "gpt-4.1-mini",
       temperature: 0.4,
-      messages: [{ role: "system", content: buildSystemPrompt(a) }],
+      messages: [{ role: "system", content: buildSystemPrompt(a, Boolean(tools)) }],
+      // Always send the key: clearing a calendar must also remove the tools.
+      tools: tools ?? [],
     },
     voice: {
       provider: "azure",

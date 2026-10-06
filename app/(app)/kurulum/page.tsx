@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getBusinessFor } from "@/lib/business";
+import { serviceAccountEmail } from "@/lib/google-calendar";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { SetupForm, type SetupDefaults } from "./setup-form";
 
@@ -20,8 +21,13 @@ export default async function SetupPage() {
         services: b.services ?? "",
         extra: b.extra_info ?? "",
         collect: b.collect_fields,
+        calendarId: b.calendar_id ?? "",
+        slotMinutes: b.appointment_minutes,
+        openDays: b.open_days,
+        openTime: b.open_time,
+        closeTime: b.close_time,
       }
     : null;
 
-  return <SetupForm defaults={defaults} />;
+  return <SetupForm defaults={defaults} calendarEmail={serviceAccountEmail()} />;
 }
