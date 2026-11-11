@@ -14,6 +14,7 @@ Canlı site: https://solenne-psi.vercel.app · Kod: https://github.com/muhittink
 - [ ] **Aşama 2 — Klinik yapısı:** birden fazla doktor/takvim, hizmete göre randevu süresi.
 - [ ] **Aşama 3 — Çok dil:** Türkçe, İngilizce, Arapça, Almanca; gecikme ölçümü.
 - [ ] **Aşama 4 — Telefondan sonrası:** SMS bildirim katmanı (sağlayıcı kararı gerekli), WhatsApp arayüzü, "geri aranacaklar" listesi.
+  Ayrıca: **randevu iptali ve değişikliğinde kayıtlı numaraya SMS ile tek kullanımlık kodla onay.** Arayan numara taklidine karşı asıl çözüm bu; SMS sağlayıcısı gelince eklenecek.
 - [ ] **Aşama 5 — Değer paneli:** sonuç paneli, tahmini kazanç, 7 günlük deneme ve paylaşılabilir rapor.
 - Sonra: iyzico abonelik, kapora linki, yasal sayfa iskeletleri ve KVKK onay kutusu, tarayıcıdan "asistanını dene", Sentry, otomatik testler.
 
@@ -24,6 +25,7 @@ Canlı site: https://solenne-psi.vercel.app · Kod: https://github.com/muhittink
 - Hatırlatma açılmazsa, meşgulse ya da sesli mesaja düşerse bir kez daha deneniyor (15:00), sonra "ulaşılamadı" oluyor.
 - Gelen aramada randevu sorgulama, değiştirme ve iptal. Kimlik sunucuda doğrulanıyor: arayan numara + ad soyad.
 - Yetkiliye aktarma: sihirbazda klinik telefonu ve aktarma saatleri. Saat dışında not alınıyor, sahibine e-posta gidiyor.
+- Arayanın ya da hatırlatma aramasında aranan kişinin yaptığı her iptal ve değişiklikte klinik sahibine e-posta gidiyor.
 - Aynı saate çift randevu veritabanı kısıtıyla engelleniyor; takvime yazmadan önce boşluk yeniden kontrol ediliyor.
 - Gece iptal edilen ya da takvimden elle silinen randevunun saati, sonraki bakım çalışmasında bekleme listesine sunuluyor.
 - Yönetim panelinde iki bakım düğmesi: "Tüm asistanları yeniden kur" (önce yedek alır) ve "Vapi geçmişini içe aktar".
@@ -41,6 +43,8 @@ Canlı site: https://solenne-psi.vercel.app · Kod: https://github.com/muhittink
 - **Sesli mesaj algılama** Türkçe sesli mesajlarda denenmedi.
 - **Takvimde elle başka saate taşınan randevu** bizim kayıtta eski saatiyle kalıyor (hatırlatma eski saati söyler). Elle silinen randevu ise doğru işleniyor.
 - **Başka numaradan arayan** randevusunu değiştiremiyor; not alınıyor, klinik geri dönüyor. Bilinçli tercih.
+- **Arayan numara taklit edilebilir.** Randevu sahibinin numarasını ve adını bilen biri randevuyu iptal edebilir ya da değiştirebilir. Şimdilik önlem: her iptal ve değişiklikte klinik sahibine e-posta gidiyor. Asıl çözüm Aşama 4'te (aşağıda).
+- **Aktarma numarası** yalnızca Türkiye sabit hat, cep ya da 0850 olabilir (yurt dışı ve ücretli hatlar reddediliyor).
 - **Latin harfli olmayan adlar** (ör. Arapça yazılmış) ad doğrulamasında eşleşmez. Aşama 3'te ele alınacak.
 - **Ses kayıtları kopyalanmıyor.** Vapi'nin süresi (yaklaşık 14 gün) dolunca kayıt dinlenemez; transkript ve özet kalır.
 

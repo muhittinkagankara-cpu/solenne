@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { sendAppointmentChangeAlert } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bookSlot, moveAppointment, verifiedAppointments, type Appt } from "@/lib/booking";
 import { deleteEvent, freeSlots, isoWeekday, slotInHours, todayIstanbul, trWeekday, TZ, type Hours } from "@/lib/google-calendar";
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (apptId) {
       const { data: appt } = await supabase!
         .from("appointments")
-        .select("id, business_id, calendar_event_id, starts_at, status")
+        .select("id, business_id, calendar_event_id, starts_at, status, customer_name, customer_phone")
         .eq("id", apptId)
         .eq("business_id", biz.id)
         .maybeSingle();
@@ -126,6 +127,15 @@ export async function POST(request: NextRequest) {
         await supabase!.from("appointments").update({ status: "cancelled", reminder_status: "cancelled" }).eq("id", appt.id);
         const offer = await offerWaitlist(biz, new Date(appt.starts_at));
         console.log(`[tools] appointment ${appt.id} cancelled; waitlist: ${offer}`);
+        const d = new Date(appt.starts_at);
+        await sendAppointmentChangeAlert({
+          businessId: biz.id,
+          change: "cancelled",
+          via: "reminder",
+          customerName: appt.customer_name,
+          callerNumber: appt.customer_phone,
+          oldWhen: `${ymd(d)} ${trWeekday(ymd(d))} saat ${hhmm(d)}`,
+        });
         return ok("Randevu iptal edildi.");
       }
       if (name === "stop_calls") {
@@ -271,12 +281,14 @@ export async function POST(request: NextRequest) {
       }
       const appt = picked[0];
       const oldStart = new Date(appt.starts_at);
+      const oldWhen = describe(appt);
 
       if (name === "cancel_my_appointment") {
         if (appt.calendar_event_id) await deleteEvent(biz.calendar_id, appt.calendar_event_id);
         await supabase!.from("appointments").update({ status: "cancelled", reminder_status: "cancelled" }).eq("id", appt.id);
         const offer = await offerWaitlist(biz, oldStart);
         console.log(`[tools] appointment ${appt.id} cancelled by caller; waitlist: ${offer}`);
+        await sendAppointmentChangeAlert({ businessId: biz.id, change: "cancelled", via: "inbound", customerName: appt.customer_name, callerNumber, oldWhen: describe(appt) });
         return ok(`${describe(appt)} randevusu iptal edildi.`);
       }
 
@@ -293,6 +305,15 @@ export async function POST(request: NextRequest) {
       if (moved.error) return fail("Randevu değiştirilemedi; eski randevu olduğu gibi duruyor. Talebi not al, ekibin döneceğini söyle.");
       const offer = await offerWaitlist(biz, oldStart);
       console.log(`[tools] appointment ${appt.id} moved by caller; waitlist for old slot: ${offer}`);
+      await sendAppointmentChangeAlert({
+        businessId: biz.id,
+        change: "moved",
+        via: "inbound",
+        customerName: appt.customer_name,
+        callerNumber,
+        oldWhen,
+        newWhen: `${args.new_date} ${trWeekday(args.new_date)} saat ${args.new_time}`,
+      });
       return ok(`Randevu ${args.new_date} ${trWeekday(args.new_date)} saat ${args.new_time} olarak değiştirildi.${appt.reminder_consent ? " Hatırlatma araması yeni tarihe göre yapılacak." : ""}`);
     }
 
