@@ -9,11 +9,18 @@ import { esc, ownerEmails, sendEmail } from "@/lib/alerts";
 import type { Business } from "@/lib/business";
 import { isoWeekday, todayIstanbul, TZ } from "@/lib/google-calendar";
 
+/**
+ * Numbers a call may be transferred to: Turkish landlines and mobiles
+ * (+90 2xx–5xx) and 0850 lines. Foreign and premium-rate numbers are refused
+ * so a transfer can never be used to run up charges on the clinic's line.
+ */
+export const isAllowedTransferNumber = (n: string | null | undefined): n is string => /^\+90(?:[2-5]\d{9}|850\d{7})$/.test(n ?? "");
+
 type TransferFields = Pick<Business, "transfer_phone" | "transfer_days" | "transfer_from" | "transfer_to">;
 
 /** May a call be transferred to the clinic right now (Istanbul time)? */
 export function transferOpen(b: TransferFields, now = new Date()): boolean {
-  if (!b.transfer_phone) return false;
+  if (!isAllowedTransferNumber(b.transfer_phone)) return false;
   if (!b.transfer_days.includes(isoWeekday(todayIstanbul()))) return false;
   const hhmm = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ }).format(now);
   return hhmm >= b.transfer_from && hhmm < b.transfer_to;

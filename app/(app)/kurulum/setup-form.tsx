@@ -98,7 +98,7 @@ export function SetupForm({
       : state.error === "hours"
         ? t({ tr: "Açılış saati kapanıştan önce olmalı.", en: "Opening time must be before closing time." })
         : state.error === "transfer"
-          ? t({ tr: "Aktarma için geçerli bir telefon numarası, en az bir gün ve başlangıcı bitişten önce olan bir saat aralığı gerekli.", en: "Transfers need a valid phone number, at least one day and a time range that starts before it ends." })
+          ? t({ tr: "Aktarma için geçerli bir Türkiye numarası (sabit hat, cep ya da 0850), en az bir gün ve başlangıcı bitişten önce olan bir saat aralığı gerekli.", en: "Transfers need a valid Turkish number (landline, mobile or 0850), at least one day and a time range that starts before it ends." })
         : state.error === "line-incomplete"
           ? t({ tr: "Telefon hattı için numara, SIP sunucusu ve kullanıcı adının hepsi gerekli (ya da hepsini boş bırakın).", en: "For the phone line, number, SIP server and username are all required (or leave all empty)." })
           : state.error === "line-number"

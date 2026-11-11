@@ -8,6 +8,7 @@ import { canAccessCalendar } from "@/lib/google-calendar";
 import { toE164TR } from "@/lib/phone";
 import { connectLine } from "@/lib/phone-line";
 import { getSector } from "@/lib/sectors";
+import { isAllowedTransferNumber } from "@/lib/transfer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { assistantTag, createVapiAssistant, updateVapiAssistant } from "@/lib/vapi";
@@ -66,7 +67,7 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
   const transferFrom = String(form.get("transferFrom") ?? "09:00");
   const transferTo = String(form.get("transferTo") ?? "18:00");
   // Transferring to the assistant's own line would loop the call back to it.
-  if (transferRaw && (!transferPhone || transferPhone === lineNumber ||transferDays.length === 0 || !HHMM.test(transferFrom) || !HHMM.test(transferTo) || transferFrom >= transferTo)) {
+  if (transferRaw && (!isAllowedTransferNumber(transferPhone) || transferPhone === lineNumber ||transferDays.length === 0 || !HHMM.test(transferFrom) || !HHMM.test(transferTo) || transferFrom >= transferTo)) {
     return { status: "error", error: "transfer" };
   }
 
