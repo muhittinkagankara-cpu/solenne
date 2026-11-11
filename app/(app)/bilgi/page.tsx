@@ -1,6 +1,6 @@
 import { resolveCockpit } from "@/lib/business";
 import type { CallRow } from "@/lib/calls";
-import { getVapiCalls } from "@/lib/vapi";
+import { getCalls } from "@/lib/call-store";
 import { SetupPrompt } from "@/components/app/setup-prompt";
 import { GapsView, type Gap } from "./gaps-view";
 
@@ -44,10 +44,11 @@ function collectGaps(calls: CallRow[]) {
 
 /** Knowledge gaps: questions the assistant couldn't answer over the last 30 days. */
 export default async function KnowledgeGapsPage() {
-  const { assistantId, business } = await resolveCockpit();
+  const scope = await resolveCockpit();
+  const { assistantId, business } = scope;
   if (!assistantId) return <SetupPrompt />;
 
-  const { gaps, scanned } = collectGaps((await getVapiCalls(assistantId, 300)) ?? []);
+  const { gaps, scanned } = collectGaps((await getCalls(scope, { sinceDays: DAYS, limit: 1000, lite: true })) ?? []);
   return (
     <GapsView
       gaps={gaps}

@@ -85,3 +85,34 @@ export async function sendCallAlert(call: CallRow, businessId?: string | null): 
     <p style="margin:0;line-height:1.5">${esc(call.summary.tr || "Özet henüz hazır değil.")}</p>`;
   return sendEmail(to, `Solenne · ${why.join(", ")} — ${call.caller}`, body, { label: "Görüşmeyi panelde aç", path: "/calls" });
 }
+
+/**
+ * Emails the owner whenever a caller cancels or moves an appointment. The
+ * caller is verified by the number they call from and their name, and a
+ * calling number can be spoofed — so every change is made visible to the
+ * clinic right away.
+ */
+export async function sendAppointmentChangeAlert(opts: {
+  businessId: string;
+  change: "cancelled" | "moved";
+  /** where the change was made */
+  via: "inbound" | "reminder";
+  customerName: string;
+  /** the number the call came from / went to, when known */
+  callerNumber: string | null;
+  /** human-readable old time, e.g. "2026-11-14 Cuma saat 10:00" */
+  oldWhen: string;
+  newWhen?: string;
+}): Promise<EmailResult> {
+  const to = await ownerEmails({ businessId: opts.businessId });
+  const title = opts.change === "cancelled" ? "Bir randevu iptal edildi" : "Bir randevu değiştirildi";
+  const how = opts.via === "reminder" ? "Hatırlatma aramasında, aranan kişi tarafından" : "Gelen bir aramada, arayan tarafından";
+  const body = `
+    <h2 style="margin:0 0 12px;font-size:18px">${title}</h2>
+    <p style="margin:0 0 4px"><b>Hasta:</b> ${esc(opts.customerName)}</p>
+    <p style="margin:0 0 4px"><b>${opts.change === "moved" ? "Eski randevu" : "Randevu"}:</b> ${esc(opts.oldWhen)}</p>
+    ${opts.newWhen ? `<p style="margin:0 0 4px"><b>Yeni randevu:</b> ${esc(opts.newWhen)}</p>` : ""}
+    <p style="margin:0 0 12px"><b>Nasıl:</b> ${how}${opts.callerNumber ? ` (${esc(opts.callerNumber)})` : ""}</p>
+    <p style="margin:0;line-height:1.5">Bu değişikliği beklemiyorsanız hastayı kayıtlı numarasından arayıp teyit edin.</p>`;
+  return sendEmail(to, `Solenne · ${title} — ${opts.customerName}`, body, { label: "Randevuları aç", path: "/randevular" });
+}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Waveform } from "@/components/app/waveform";
 import { AreaChart, Donut } from "@/components/app/charts";
-import { AttentionChips, OutcomePill, ScoreChip, TranscriptDrawer, avatarInitials, fmt } from "@/components/app/call-ui";
+import { AttentionChips, KindChip, OutcomePill, ScoreChip, TranscriptDrawer, avatarInitials, fmt } from "@/components/app/call-ui";
 import { useLang } from "@/components/i18n/language-provider";
 import { OUTCOME_LABEL, OUTCOME_TINT, type CallRow, type Outcome } from "@/lib/calls";
 import type { AssistantInfo } from "@/lib/vapi";
@@ -23,7 +23,7 @@ export interface DashboardStats {
   avgScore7d: number | null;
 }
 
-/** The voice cockpit. All figures come from Vapi; with Vapi missing it shows a "not connected" state. */
+/** The voice cockpit. All figures come from the stored calls; when they can't be read it shows a "not connected" state. */
 export function DashboardView({
   connected,
   recent,
@@ -48,8 +48,8 @@ export function DashboardView({
 
   const L = {
     cockpit: lang === "tr" ? "Sesli asistan kokpiti" : "Voice assistant cockpit",
-    live: lang === "tr" ? "Canlı · Vapi" : "Live · Vapi",
-    offline: lang === "tr" ? "Vapi bağlı değil" : "Vapi not connected",
+    live: lang === "tr" ? "Canlı" : "Live",
+    offline: lang === "tr" ? "Bağlı değil" : "Not connected",
     recentCalls: lang === "tr" ? "Son aramalar" : "Recent calls",
     viewAll: lang === "tr" ? "Tümünü gör" : "View all",
     liveCalls: lang === "tr" ? "Aktif aramalar" : "Live calls",
@@ -63,7 +63,7 @@ export function DashboardView({
     none: lang === "tr" ? "Şu an aktif arama yok." : "No live calls right now.",
     noCalls: connected
       ? (lang === "tr" ? "Henüz arama yok. Numaranızı arayın, ilk görüşme burada görünecek." : "No calls yet. Call your number — the first conversation will show up here.")
-      : (lang === "tr" ? "Vapi bağlı değil. Aramaları görmek için .env.local dosyasına VAPI_API_KEY ekleyin." : "Vapi isn't connected. Add VAPI_API_KEY to .env.local to see calls."),
+      : (lang === "tr" ? "Görüşme kayıtlarına ulaşılamıyor. Sunucudaki veritabanı ayarlarını kontrol edin." : "Can't reach the call records. Check the database settings on the server."),
     noData: lang === "tr" ? "Son 7 günde arama yok." : "No calls in the last 7 days.",
   };
 
@@ -156,6 +156,7 @@ export function DashboardView({
                           <span className="font-mono text-[12px] tabular-nums">{c.duration}</span>
                         </div>
                         <span className="flex flex-wrap items-center gap-1">
+                          <KindChip call={c} lang={lang} />
                           <OutcomePill outcome={c.outcome} lang={lang} />
                           <ScoreChip score={c.score} />
                         </span>

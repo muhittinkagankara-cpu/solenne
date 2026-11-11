@@ -8,13 +8,14 @@ import { canAccessCalendar } from "@/lib/google-calendar";
 import { toE164TR } from "@/lib/phone";
 import { connectLine } from "@/lib/phone-line";
 import { getSector } from "@/lib/sectors";
+import { isAllowedTransferNumber } from "@/lib/transfer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { assistantTag, createVapiAssistant, updateVapiAssistant } from "@/lib/vapi";
 
 export type SetupState = {
   status: "idle" | "error";
-  error?: "auth" | "invalid" | "hours" | "calendar" | "vapi" | "db" | "line-incomplete" | "line-number" | "line-server" | "line-password" | "line-vapi";
+  error?: "auth" | "invalid" | "hours" | "calendar" | "vapi" | "db" | "transfer" | "line-incomplete" | "line-number" | "line-server" | "line-password" | "line-vapi";
 };
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -59,6 +60,17 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
   if (wantsLine && !lineNumber) return { status: "error", error: "line-number" };
   if (calendarId && !(await canAccessCalendar(calendarId))) return { status: "error", error: "calendar" };
 
+  // Human handoff: the clinic's own phone and when calls may be transferred to it. Empty phone = no transfers.
+  const transferRaw = text(form, "transferPhone", 40);
+  const transferPhone = transferRaw ? toE164TR(transferRaw) : null;
+  const transferDays = form.getAll("transferDays").map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7);
+  const transferFrom = String(form.get("transferFrom") ?? "09:00");
+  const transferTo = String(form.get("transferTo") ?? "18:00");
+  // Transferring to the assistant's own line would loop the call back to it.
+  if (transferRaw && (!isAllowedTransferNumber(transferPhone) || transferPhone === lineNumber ||transferDays.length === 0 || !HHMM.test(transferFrom) || !HHMM.test(transferTo) || transferFrom >= transferTo)) {
+    return { status: "error", error: "transfer" };
+  }
+
   const type = String(form.get("type") ?? "");
   const answers: SetupAnswers = {
     name,
@@ -75,6 +87,7 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
     openDays,
     openTime,
     closeTime,
+    transferPhone,
   };
 
   const supabase = createAdminClient();
@@ -100,6 +113,8 @@ export async function saveSetup(_prev: SetupState, form: FormData): Promise<Setu
         open_days: openDays,
         open_time: openTime,
         close_time: closeTime,
+        transfer_phone: transferPhone,
+        ...(transferPhone ? { transfer_days: transferDays, transfer_from: transferFrom, transfer_to: transferTo } : {}),
         updated_at: new Date().toISOString(),
       },
       { onConflict: "owner_id" },

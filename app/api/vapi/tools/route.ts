@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { sendAppointmentChangeAlert } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { at, createBooking, deleteEvent, freeSlots, isoWeekday, todayIstanbul, trWeekday, TZ, type Hours } from "@/lib/google-calendar";
+import { bookSlot, moveAppointment, verifiedAppointments, type Appt } from "@/lib/booking";
+import { deleteEvent, freeSlots, isoWeekday, slotInHours, todayIstanbul, trWeekday, TZ, type Hours } from "@/lib/google-calendar";
 import { toE164TR } from "@/lib/phone";
 import { offerWaitlist } from "@/lib/reminders";
 
@@ -10,7 +12,8 @@ import { offerWaitlist } from "@/lib/reminders";
  * The shared-secret header proves the request comes from our Vapi setup;
  * `?b=<business>` scopes everything to one business. Results are flat strings.
  *
- * Inbound assistant (?b=):        check_availability, book_appointment, join_waitlist
+ * Inbound assistant (?b=):        check_availability, book_appointment, join_waitlist,
+ *                                 find_my_appointment, reschedule_appointment, cancel_my_appointment
  * Reminder call (?b=&appt=):      confirm_appointment, cancel_appointment, stop_calls
  * Waitlist offer call (?b=&wl=):  accept_slot, decline_slot, stop_calls
  */
@@ -25,6 +28,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 const MAX_DAYS_AHEAD = 60;
 const UNAVAILABLE = "Takvim şu an kullanılamıyor. Talebi not al, ekibin teyit edeceğini söyle.";
+/** Same answer whether no booking exists or the caller couldn't be verified — never reveal which. */
+const NOT_VERIFIED =
+  "Bu arayan için doğrulanmış bir randevu bulunamadı. Randevu olup olmadığı dahil hiçbir ayrıntı paylaşma. Ad ve soyadı tam aldığından emin olup bir kez daha dene; yine bulunamazsa talebi (ad, telefon, istek) not al ve kliniğin geri arayacağını söyle.";
 
 function parseArgs(a: ToolCall["function"]): Record<string, string> {
   const raw = a?.arguments;
@@ -59,12 +65,20 @@ export async function POST(request: NextRequest) {
   const waitId = q.get("wl");
 
   const body = (await request.json().catch(() => null)) as {
-    message?: { type?: string; toolCallList?: ToolCall[]; toolWithToolCallList?: { toolCall: ToolCall }[]; call?: { id?: string; assistantId?: string } };
+    message?: {
+      type?: string;
+      toolCallList?: ToolCall[];
+      toolWithToolCallList?: { toolCall: ToolCall }[];
+      call?: { id?: string; assistantId?: string; customer?: { number?: string } };
+      customer?: { number?: string };
+    };
   } | null;
   const message = body?.message;
   const calls: ToolCall[] = message?.toolCallList ?? message?.toolWithToolCallList?.map((t) => t.toolCall) ?? [];
   if (message?.type !== "tool-calls" || calls.length === 0) return NextResponse.json({ results: [] });
   const callId = message.call?.id ?? null;
+  // The number the caller is calling from, as the carrier reports it (never what they say).
+  const callerNumber = message.call?.customer?.number ?? message.customer?.number ?? null;
 
   const supabase = createAdminClient();
   if (!supabase) return NextResponse.json({ results: calls.map((c) => ({ toolCallId: c.id, error: UNAVAILABLE })) });
@@ -98,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (apptId) {
       const { data: appt } = await supabase!
         .from("appointments")
-        .select("id, business_id, calendar_event_id, starts_at, status")
+        .select("id, business_id, calendar_event_id, starts_at, status, customer_name, customer_phone")
         .eq("id", apptId)
         .eq("business_id", biz.id)
         .maybeSingle();
@@ -113,6 +127,15 @@ export async function POST(request: NextRequest) {
         await supabase!.from("appointments").update({ status: "cancelled", reminder_status: "cancelled" }).eq("id", appt.id);
         const offer = await offerWaitlist(biz, new Date(appt.starts_at));
         console.log(`[tools] appointment ${appt.id} cancelled; waitlist: ${offer}`);
+        const d = new Date(appt.starts_at);
+        await sendAppointmentChangeAlert({
+          businessId: biz.id,
+          change: "cancelled",
+          via: "reminder",
+          customerName: appt.customer_name,
+          callerNumber: appt.customer_phone,
+          oldWhen: `${ymd(d)} ${trWeekday(ymd(d))} saat ${hhmm(d)}`,
+        });
         return ok("Randevu iptal edildi.");
       }
       if (name === "stop_calls") {
@@ -136,28 +159,25 @@ export async function POST(request: NextRequest) {
         if (!biz.calendar_id) return fail(UNAVAILABLE);
         const date = ymd(slot);
         const time = hhmm(slot);
-        const free = await freeSlots(biz.calendar_id, date, hours);
-        if (!free?.includes(time)) {
-          await supabase!.from("waitlist").update({ status: "expired" }).eq("id", entry.id);
-          return ok("Maalesef bu saat bu arada doldu. Özür dile; ekibin ayrıca döneceğini söyle.");
-        }
-        const eventId = await createBooking(biz.calendar_id, {
+        const booked = await bookSlot({
+          businessId: biz.id,
+          calendarId: biz.calendar_id,
           date,
           time,
           minutes: hours.slotMinutes,
-          title: `${entry.service ? `${entry.service} — ` : ""}${entry.customer_name}`,
-          description: [`Ad: ${entry.customer_name}`, `Telefon: ${entry.customer_phone}`, "", "Bekleme listesinden, Solenne tarafından telefonla oluşturuldu."].join("\n"),
-        });
-        if (!eventId) return fail("Randevu takvime yazılamadı. Ekibin döneceğini söyle.");
-        await supabase!.from("appointments").insert({
-          business_id: biz.id,
-          calendar_event_id: eventId,
-          starts_at: slot.toISOString(),
-          customer_name: entry.customer_name,
-          customer_phone: entry.customer_phone,
+          name: entry.customer_name,
+          phone: entry.customer_phone,
           service: entry.service,
-          reminder_consent: false,
+          notes: null,
+          reminderConsent: false,
+          callId,
+          source: "Bekleme listesinden, Solenne tarafından telefonla oluşturuldu.",
         });
+        if (booked.error === "taken") {
+          await supabase!.from("waitlist").update({ status: "expired" }).eq("id", entry.id);
+          return ok("Maalesef bu saat bu arada doldu. Özür dile; ekibin ayrıca döneceğini söyle.");
+        }
+        if (booked.error) return fail("Randevu takvime yazılamadı. Ekibin döneceğini söyle.");
         await supabase!.from("waitlist").update({ status: "booked" }).eq("id", entry.id);
         return ok(`Randevu oluşturuldu: ${date} ${trWeekday(date)} saat ${time}.`);
       }
@@ -197,34 +217,25 @@ export async function POST(request: NextRequest) {
 
       const phone = toE164TR(args.phone);
       const consent = yes(args.reminder_consent) && Boolean(phone);
-      const eventId = await createBooking(biz.calendar_id, {
+      const booked = await bookSlot({
+        businessId: biz.id,
+        calendarId: biz.calendar_id,
         date: args.date,
         time: args.time,
         minutes: hours.slotMinutes,
-        title: `${args.service ? `${args.service} — ` : ""}${args.name}`,
-        description: [
-          `Ad: ${args.name}`,
-          ...(args.phone ? [`Telefon: ${args.phone}`] : []),
-          ...(args.service ? [`Hizmet: ${args.service}`] : []),
-          ...(args.notes ? [`Not: ${args.notes}`] : []),
-          `Hatırlatma araması izni: ${consent ? "evet" : "hayır"}`,
-          "",
-          "Solenne tarafından telefonla oluşturuldu.",
-        ].join("\n"),
-      });
-      if (!eventId) return fail("Randevu takvime yazılamadı. Talebi not al, ekibin teyit edeceğini söyle.");
-      await supabase!.from("appointments").insert({
-        business_id: biz.id,
-        calendar_event_id: eventId,
-        starts_at: at(args.date, args.time).toISOString(),
-        customer_name: args.name,
-        customer_phone: phone ?? (args.phone || null),
+        name: args.name,
+        phone: args.phone || null,
         service: args.service || null,
         notes: args.notes || null,
-        reminder_consent: consent,
-        consent_call_id: consent ? callId : null,
-        reminder_status: consent ? "pending" : "skipped",
+        reminderConsent: consent,
+        callId,
+        source: "Solenne tarafından telefonla oluşturuldu.",
       });
+      if (booked.error === "taken") {
+        const left = ((await freeSlots(biz.calendar_id, args.date, hours)) ?? []).filter((t) => t !== args.time);
+        return ok(`${args.time} az önce doldu. Uygun saatler: ${left.join(", ") || "yok"}.`);
+      }
+      if (booked.error) return fail("Randevu takvime yazılamadı. Talebi not al, ekibin teyit edeceğini söyle.");
       return ok(`Randevu oluşturuldu: ${args.date} ${trWeekday(args.date)} saat ${args.time}.${consent ? " Bir gün önce hatırlatma araması yapılacak." : ""}`);
     }
 
@@ -244,6 +255,66 @@ export async function POST(request: NextRequest) {
         consent_call_id: callId,
       });
       return ok(`${args.date} ${trWeekday(args.date)} için bekleme listesine eklendi. Yer açılırsa aranacak.`);
+    }
+
+    /* ── the caller's own appointment: find, move, cancel ──────────────── */
+    if (name === "find_my_appointment" || name === "reschedule_appointment" || name === "cancel_my_appointment") {
+      // Verified server-side: the number they call from and the name they give must both match the booking.
+      const mine = await verifiedAppointments(biz.id, callerNumber, args.name);
+      if (mine.length === 0) return ok(NOT_VERIFIED);
+      const describe = (a: Appt) => {
+        const d = new Date(a.starts_at);
+        return `${ymd(d)} ${trWeekday(ymd(d))} saat ${hhmm(d)}${a.service ? ` (${a.service})` : ""}`;
+      };
+
+      if (name === "find_my_appointment") {
+        return ok(`Arayan doğrulandı. Gelecek randevuları: ${mine.slice(0, 3).map(describe).join("; ")}.`);
+      }
+
+      // Which one: by its current date (and time, when there are several that day).
+      const picked = mine.filter(
+        (a) => (!args.current_date || ymd(new Date(a.starts_at)) === args.current_date) && (!args.current_time || hhmm(new Date(a.starts_at)) === args.current_time),
+      );
+      if (picked.length === 0) return ok(`O tarihte randevu yok. Randevuları: ${mine.slice(0, 3).map(describe).join("; ")}.`);
+      if (picked.length > 1) {
+        return ok(`Birden fazla randevu var: ${picked.slice(0, 3).map(describe).join("; ")}. Hangisi olduğunu sor ve current_date ile current_time vererek tekrar çağır.`);
+      }
+      const appt = picked[0];
+      const oldStart = new Date(appt.starts_at);
+      const oldWhen = describe(appt);
+
+      if (name === "cancel_my_appointment") {
+        if (appt.calendar_event_id) await deleteEvent(biz.calendar_id, appt.calendar_event_id);
+        await supabase!.from("appointments").update({ status: "cancelled", reminder_status: "cancelled" }).eq("id", appt.id);
+        const offer = await offerWaitlist(biz, oldStart);
+        console.log(`[tools] appointment ${appt.id} cancelled by caller; waitlist: ${offer}`);
+        await sendAppointmentChangeAlert({ businessId: biz.id, change: "cancelled", via: "inbound", customerName: appt.customer_name, callerNumber, oldWhen: describe(appt) });
+        return ok(`${describe(appt)} randevusu iptal edildi.`);
+      }
+
+      const bad = validDate(args.new_date) ?? (TIME.test(args.new_time) ? null : "Yeni saat SS:DD biçiminde olmalı.");
+      if (bad) return ok(bad);
+      if (!slotInHours(args.new_date, args.new_time, hours)) {
+        return ok(`${args.new_date} ${args.new_time} randevu verilebilen bir saat değil. Önce check_availability ile o günün boş saatlerine bak.`);
+      }
+      const moved = await moveAppointment(appt, biz.calendar_id, args.new_date, args.new_time);
+      if (moved.error === "taken") {
+        const left = (await freeSlots(biz.calendar_id, args.new_date, hours)) ?? [];
+        return ok(`${args.new_time} dolu. ${args.new_date} için uygun saatler: ${left.join(", ") || "yok"}. Eski randevu olduğu gibi duruyor.`);
+      }
+      if (moved.error) return fail("Randevu değiştirilemedi; eski randevu olduğu gibi duruyor. Talebi not al, ekibin döneceğini söyle.");
+      const offer = await offerWaitlist(biz, oldStart);
+      console.log(`[tools] appointment ${appt.id} moved by caller; waitlist for old slot: ${offer}`);
+      await sendAppointmentChangeAlert({
+        businessId: biz.id,
+        change: "moved",
+        via: "inbound",
+        customerName: appt.customer_name,
+        callerNumber,
+        oldWhen,
+        newWhen: `${args.new_date} ${trWeekday(args.new_date)} saat ${args.new_time}`,
+      });
+      return ok(`Randevu ${args.new_date} ${trWeekday(args.new_date)} saat ${args.new_time} olarak değiştirildi.${appt.reminder_consent ? " Hatırlatma araması yeni tarihe göre yapılacak." : ""}`);
     }
 
     return fail(`Bilinmeyen araç: ${name}`);

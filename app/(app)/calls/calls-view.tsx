@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Waveform } from "@/components/app/waveform";
-import { AttentionChips, OutcomePill, ScoreChip, TranscriptDrawer, avatarInitials } from "@/components/app/call-ui";
+import { AttentionChips, KindChip, OutcomePill, ScoreChip, TranscriptDrawer, avatarInitials } from "@/components/app/call-ui";
 import { useLang } from "@/components/i18n/language-provider";
-import { OUTCOME_KEYS, OUTCOME_LABEL, OUTCOME_TINT, needsAttention, type CallRow, type Outcome } from "@/lib/calls";
+import { KIND_KEYS, KIND_LABEL, OUTCOME_KEYS, OUTCOME_LABEL, OUTCOME_TINT, needsAttention, type CallKind, type CallRow, type Outcome } from "@/lib/calls";
 import { cn } from "@/lib/utils";
 
-/** The call log. `live` = Vapi is connected; otherwise the page shows a "not connected" state. */
+/** The call log, from our own stored calls. `live` = the call store is reachable; otherwise the page shows a "not connected" state. */
 export function CallsView({
   calls,
   live,
@@ -20,6 +20,7 @@ export function CallsView({
 }) {
   const { lang, t } = useLang();
   const [filter, setFilter] = useState<Outcome | "all" | "attention">("all");
+  const [kind, setKind] = useState<CallKind | "all">("all");
   const [query, setQuery] = useState("");
   const [openCall, setOpenCall] = useState<CallRow | null>(null);
 
@@ -28,7 +29,7 @@ export function CallsView({
   const outcomeCount = (k: Outcome) => calls.filter((c) => c.outcome === k).length;
 
   const rows = useMemo(() => {
-    let r = calls;
+    let r = kind === "all" ? calls : calls.filter((c) => c.kind === kind);
     if (filter === "attention") r = r.filter(needsAttention);
     else if (filter !== "all") r = r.filter((c) => c.outcome === filter);
     if (query.trim()) {
@@ -36,7 +37,8 @@ export function CallsView({
       r = r.filter((c) => c.caller.toLowerCase().includes(q) || c.number.includes(q));
     }
     return r;
-  }, [calls, filter, query]);
+  }, [calls, filter, kind, query]);
+  const kindsPresent = KIND_KEYS.filter((k) => calls.some((c) => c.kind === k));
 
   const L = {
     title: lang === "tr" ? "Aramalar" : "Calls",
@@ -49,11 +51,11 @@ export function CallsView({
     duration: lang === "tr" ? "Süre" : "Duration",
     outcome: lang === "tr" ? "Sonuç" : "Outcome",
     empty: !live
-      ? (lang === "tr" ? "Vapi bağlı değil. Aramaları görmek için .env.local dosyasına VAPI_API_KEY ekleyin." : "Vapi isn't connected. Add VAPI_API_KEY to .env.local to see calls.")
+      ? (lang === "tr" ? "Görüşme kayıtlarına ulaşılamıyor. Sunucudaki veritabanı ayarlarını kontrol edin." : "Can't reach the call records. Check the database settings on the server.")
       : calls.length === 0
         ? (lang === "tr" ? "Henüz arama yok. Numaranızı arayın, ilk görüşme burada görünecek." : "No calls yet. Call your number — the first conversation will show up here.")
         : (lang === "tr" ? "Eşleşen arama yok." : "No matching calls."),
-    live: lang === "tr" ? "Canlı · Vapi" : "Live · Vapi",
+    live: lang === "tr" ? "Canlı" : "Live",
     offline: lang === "tr" ? "Bağlı değil" : "Not connected",
   };
 
@@ -131,6 +133,22 @@ export function CallsView({
         ))}
       </div>
 
+      {/* call kind: inbound vs our own outbound calls */}
+      {kindsPresent.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "Tür" : "Type"}:</span>
+          {(["all", ...kindsPresent] as const).map((k) => (
+            <button
+              key={k}
+              onClick={() => setKind(k)}
+              className={cn("rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors", kind === k ? "bg-violet-soft text-violet" : "text-muted-foreground hover:text-foreground")}
+            >
+              {k === "all" ? L.all : t(KIND_LABEL[k])} ({k === "all" ? calls.length : calls.filter((c) => c.kind === k).length})
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* table */}
       <section className="rounded-lg border border-border bg-card/30">
         <div className="hidden grid-cols-[1.6fr_0.9fr_0.9fr_0.8fr_1fr] gap-2 border-b border-border px-3 py-2 font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground md:grid">
@@ -169,6 +187,7 @@ export function CallsView({
                     <span className="font-mono text-[12px] tabular-nums">{c.duration}</span>
                   </div>
                   <span className="flex flex-wrap items-center gap-1">
+                    <KindChip call={c} lang={lang} />
                     <OutcomePill outcome={c.outcome} lang={lang} />
                     <ScoreChip score={c.score} />
                     <AttentionChips call={c} lang={lang} />
