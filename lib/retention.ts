@@ -1,7 +1,8 @@
 /**
- * Data retention (server-only, KVKK): call recordings/transcripts on Vapi and
- * personal booking data are kept for RETENTION_DAYS (default 90) and then
- * deleted. Usage rows (call id, seconds, cost) are kept for billing.
+ * Data retention (server-only, KVKK): our own call history (`calls`:
+ * transcripts, summaries, recording links), call recordings/transcripts on
+ * Vapi and personal booking data are kept for RETENTION_DAYS (default 90) and
+ * then deleted. Usage rows (call id, seconds, cost) are kept for billing.
  * Note: Vapi's own plan window (14 days at the time of writing) is shorter,
  * so in practice Vapi drops call history first.
  */
@@ -42,6 +43,20 @@ export async function deleteVapiCalls(assistantId: string, before?: Date): Promi
   return deleted;
 }
 
+/**
+ * Deletes single Vapi calls by id. Our outbound calls (reminders, waitlist
+ * offers) run on inline assistants, so they can't be found by assistant id.
+ */
+export async function deleteVapiCallsById(ids: string[]): Promise<number> {
+  if (!process.env.VAPI_API_KEY) return 0;
+  let deleted = 0;
+  for (const id of ids) {
+    const del = await fetch(`${VAPI_API}/call/${id}`, { method: "DELETE", headers: vapiHeaders(), cache: "no-store" });
+    if (del.ok) deleted++;
+  }
+  return deleted;
+}
+
 /** Daily: drop everything older than the retention window. */
 export async function applyRetention(now = new Date()) {
   const cutoff = new Date(now.getTime() - retentionDays() * 86_400_000);
@@ -51,7 +66,13 @@ export async function applyRetention(now = new Date()) {
 
   let appointments = 0;
   let waitlist = 0;
+  let stored = 0;
   if (supabase) {
+    // Our own call history: transcripts, summaries and recording links.
+    const c = await supabase.from("calls").delete({ count: "exact" }).lt("started_at", cutoff.toISOString());
+    if (c.error) console.error("[retention] calls", c.error.message);
+    stored = c.count ?? 0;
+
     const { data } = await supabase.from("businesses").select("vapi_assistant_id").not("vapi_assistant_id", "is", null);
     for (const b of data ?? []) assistantIds.add(b.vapi_assistant_id as string);
 
@@ -63,5 +84,5 @@ export async function applyRetention(now = new Date()) {
 
   let calls = 0;
   for (const id of assistantIds) calls += await deleteVapiCalls(id, cutoff);
-  return { cutoff: cutoff.toISOString(), calls, appointments, waitlist };
+  return { cutoff: cutoff.toISOString(), calls, storedCalls: stored, appointments, waitlist };
 }

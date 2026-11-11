@@ -1,6 +1,7 @@
-import { LIVE_STATUSES, OUTCOME_KEYS, needsAttention } from "@/lib/calls";
+import { LIVE_STATUSES, OUTCOME_KEYS, isInbound, needsAttention } from "@/lib/calls";
+import { getCalls } from "@/lib/call-store";
 import { resolveCockpit } from "@/lib/business";
-import { getVapiAssistant, getVapiCalls } from "@/lib/vapi";
+import { getVapiAssistant } from "@/lib/vapi";
 import { usageFor } from "@/lib/usage";
 import { SetupPrompt } from "@/components/app/setup-prompt";
 import { DashboardView, type DashboardStats } from "./dashboard-view";
@@ -13,16 +14,25 @@ function dayKey(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(d);
 }
 
-/** The voice cockpit — every number here is computed from the owner's own Vapi calls. */
+/**
+ * The voice cockpit — every number here is computed from the owner's own
+ * stored calls (the `calls` table). KPIs count calls customers made; our own
+ * outbound calls (reminders, waitlist offers) only show in the lists.
+ */
 export default async function DashboardPage() {
-  const { assistantId, business } = await resolveCockpit();
+  const scope = await resolveCockpit();
+  const { assistantId, business } = scope;
   if (!assistantId) return <SetupPrompt />;
-  const [calls, assistant, usage] = await Promise.all([
-    getVapiCalls(assistantId, 500),
+  const [stats31, calls, assistant, usage] = await Promise.all([
+    // a month of calls without transcripts, for the numbers
+    getCalls(scope, { sinceDays: 31, limit: 1000, lite: true }),
+    // the last week in full, for the lists and the transcript drawer
+    getCalls(scope, { sinceDays: 7, limit: 100 }),
     getVapiAssistant(assistantId),
     business ? usageFor(business) : Promise.resolve(null),
   ]);
-  const rows = calls ?? [];
+  const all = calls ?? [];
+  const rows = (stats31 ?? []).filter(isInbound);
   const now = new Date();
 
   const last7 = rows.filter((c) => now.getTime() - Date.parse(c.startedAt) < 7 * DAY_MS);
@@ -31,7 +41,8 @@ export default async function DashboardPage() {
   const avgSec = answered.length ? Math.round(answered.reduce((s, c) => s + c.durationSec, 0) / answered.length) : 0;
 
   const monthPrefix = dayKey(now).slice(0, 7);
-  const thisMonth = rows.filter((c) => dayKey(new Date(c.startedAt)).startsWith(monthPrefix));
+  // minutes and cost include our own outbound calls
+  const thisMonth = (stats31 ?? []).filter((c) => dayKey(new Date(c.startedAt)).startsWith(monthPrefix));
 
   const volume = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(now.getTime() - (6 - i) * DAY_MS);
@@ -58,11 +69,11 @@ export default async function DashboardPage() {
   return (
     <DashboardView
       connected={calls !== null}
-      recent={rows.filter((c) => !LIVE_STATUSES.includes(c.status)).slice(0, 8)}
-      live={rows.filter((c) => LIVE_STATUSES.includes(c.status))}
+      recent={all.filter((c) => !LIVE_STATUSES.includes(c.status)).slice(0, 8)}
+      live={all.filter((c) => LIVE_STATUSES.includes(c.status))}
       stats={stats}
       assistant={assistant}
-      attention={last7.filter(needsAttention)}
+      attention={all.filter(isInbound).filter(needsAttention)}
       usage={usage ? { used: usage.usedMinutes, limit: usage.limitMinutes, suspended: usage.suspended } : null}
     />
   );

@@ -2,12 +2,13 @@
  * Account & data deletion (KVKK right to erasure). Server-only. Removes, for
  * one owner: their Vapi phone line, SIP credential, every call (recordings and
  * transcripts) and the assistant itself, then the auth user — which cascades
- * to the business, appointments, waitlist and usage rows in Supabase.
+ * to the business, stored calls, appointments, waitlist, usage rows and
+ * assistant backups in Supabase.
  * Events already written to the owner's own Google Calendar are theirs and
  * are left untouched.
  */
 import { getBusinessFor } from "@/lib/business";
-import { deleteVapiCalls } from "@/lib/retention";
+import { deleteVapiCalls, deleteVapiCallsById } from "@/lib/retention";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const VAPI_API = "https://api.vapi.ai";
@@ -31,6 +32,11 @@ export async function deleteAccount(userId: string): Promise<{ ok: boolean; erro
   try {
     if (business?.vapi_phone_number_id) await vapiDelete(`/phone-number/${business.vapi_phone_number_id}`);
     if (business?.vapi_sip_credential_id) await vapiDelete(`/credential/${business.vapi_sip_credential_id}`);
+    if (business) {
+      // Outbound calls (reminders, waitlist offers) ran on inline assistants: delete them by id.
+      const { data: outbound } = await supabase.from("calls").select("call_id").eq("business_id", business.id).eq("direction", "outbound");
+      await deleteVapiCallsById((outbound ?? []).map((c) => c.call_id as string));
+    }
     if (business?.vapi_assistant_id) {
       await deleteVapiCalls(business.vapi_assistant_id);
       await vapiDelete(`/assistant/${business.vapi_assistant_id}`);

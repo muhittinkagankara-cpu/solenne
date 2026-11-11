@@ -144,6 +144,45 @@ export async function freeSlots(calendarId: string, date: string, hours: Hours):
   return slots;
 }
 
+/**
+ * Is `time` on `date` a bookable start: an open day, inside opening hours, on
+ * the slot grid and not in the next 30 minutes? Says nothing about the calendar.
+ */
+export function slotInHours(date: string, time: string, hours: Hours): boolean {
+  if (!hours.openDays.includes(isoWeekday(date))) return false;
+  const m = toMin(time);
+  const open = toMin(hours.openTime);
+  if (m < open || m + hours.slotMinutes > toMin(hours.closeTime)) return false;
+  if ((m - open) % hours.slotMinutes !== 0) return false;
+  return at(date, time).getTime() >= Date.now() + 30 * 60_000;
+}
+
+/**
+ * Is the calendar free between `start` and `end` right now? `null` if it can't
+ * be read. `ignore` is the caller's own appointment being moved: busy time
+ * that lies inside it doesn't count.
+ */
+export async function isFree(calendarId: string, start: Date, end: Date, ignore?: { start: Date; end: Date }): Promise<boolean | null> {
+  const busy = await busyTimes(calendarId, start, end);
+  if (busy === null) return null;
+  return busy.every((b) => {
+    if (!(b.start < end && b.end > start)) return true;
+    if (!ignore) return false;
+    const from = Math.max(b.start.getTime(), start.getTime());
+    const to = Math.min(b.end.getTime(), end.getTime());
+    return from >= ignore.start.getTime() && to <= ignore.end.getTime();
+  });
+}
+
+/** Moves an existing event to a new time; false on failure. */
+export async function moveEvent(calendarId: string, eventId: string, start: Date, end: Date): Promise<boolean> {
+  const { status } = await gcal(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, {
+    method: "PATCH",
+    body: { start: { dateTime: start.toISOString(), timeZone: TZ }, end: { dateTime: end.toISOString(), timeZone: TZ } },
+  });
+  return status === 200;
+}
+
 /** Inserts a booking; returns the event id, or null on failure. */
 export async function createBooking(
   calendarId: string,
@@ -188,6 +227,15 @@ export async function listEvents(calendarId: string, from: Date, to: Date, q?: s
 export async function eventExists(calendarId: string, eventId: string): Promise<boolean> {
   const { data } = await gcal<{ status?: string }>(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, { method: "GET" });
   return Boolean(data && data.status !== "cancelled");
+}
+
+/**
+ * Is this event definitely gone (deleted or cancelled)? False when Google
+ * can't be reached — an outage must never look like a deleted event.
+ */
+export async function eventGone(calendarId: string, eventId: string): Promise<boolean> {
+  const { data, status } = await gcal<{ status?: string }>(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, { method: "GET" });
+  return status === 404 || status === 410 || data?.status === "cancelled";
 }
 
 /** Deletes an event (used by tests / cancellations). */

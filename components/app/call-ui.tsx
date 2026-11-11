@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/ui/icon";
-import { OUTCOME_LABEL, OUTCOME_TINT, type CallRow, type Outcome } from "@/lib/calls";
+import { KIND_LABEL, OUTCOME_LABEL, OUTCOME_TINT, isInbound, type CallRow, type Outcome } from "@/lib/calls";
 import { cn } from "@/lib/utils";
 
 /* Call-log pieces shared by the dashboard and the calls page. */
@@ -21,6 +21,17 @@ export function OutcomePill({ outcome, lang }: { outcome: Outcome; lang: "tr" | 
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: tint }} />
       {OUTCOME_LABEL[outcome][lang]}
+    </span>
+  );
+}
+
+/** Marks our own outbound calls (reminder, waitlist offer) and browser test calls. */
+export function KindChip({ call, lang }: { call: Pick<CallRow, "kind">; lang: "tr" | "en" }) {
+  if (call.kind === "inbound") return null;
+  return (
+    <span className="inline-flex w-fit items-center gap-1 rounded-md border border-border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted-foreground">
+      <Icon name={isInbound(call) ? "globe" : "phone-outgoing"} className="h-2.5 w-2.5" />
+      {KIND_LABEL[call.kind][lang]}
     </span>
   );
 }
@@ -101,6 +112,7 @@ export function TranscriptDrawer({
 
         {(call.score !== undefined || call.flags) && (
           <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2">
+            <KindChip call={call} lang={lang} />
             <ScoreChip score={call.score} />
             <AttentionChips call={call} lang={lang} />
           </div>
@@ -111,6 +123,13 @@ export function TranscriptDrawer({
           ) : (
             <p className="font-mono text-[11px] text-muted-foreground">
               {lang === "tr" ? "Bu görüşmenin ses kaydı yok." : "No recording for this call."} · {call.duration}
+            </p>
+          )}
+          {call.recordingUrl && (
+            <p className="mt-1 text-[10.5px] text-muted-foreground">
+              {lang === "tr"
+                ? "Ses kaydı sağlayıcıda sınırlı süre tutulur; süre dolunca dinlenemez. Transkript ve özet saklama süresi boyunca burada kalır."
+                : "The recording is kept by the provider for a limited time and then stops playing. The transcript and summary stay here for the retention period."}
             </p>
           )}
           <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">

@@ -26,6 +26,8 @@ export interface SetupAnswers {
   openDays: number[];
   openTime: string;
   closeTime: string;
+  /** the clinic's own phone (E.164) for human handoff; null = no transfers. The allowed hours are checked server-side. */
+  transferPhone: string | null;
 }
 
 /** Rebuilds the wizard answers from a saved business (to restore its assistant). */
@@ -45,6 +47,7 @@ export function answersFromBusiness(b: Business): SetupAnswers {
     openDays: b.open_days,
     openTime: b.open_time,
     closeTime: b.close_time,
+    transferPhone: b.transfer_phone,
   };
 }
 
@@ -93,7 +96,7 @@ const SECTOR_RULES: Record<string, string[]> = {
 
 const clip = (s: string | null | undefined, max: number) => (s ?? "").trim().slice(0, max);
 
-export function buildSystemPrompt(a: SetupAnswers, withCalendar = false): string {
+export function buildSystemPrompt(a: SetupAnswers, withCalendar = false, withTransfer = false): string {
   const sector = getSector(a.sector);
   const typeLabel = sector?.types.find((t) => t.value === a.businessType)?.label.tr;
   const what = [typeLabel ?? sector?.name.tr, clip(a.city, 80)].filter(Boolean).join(", ");
@@ -130,10 +133,25 @@ ${
     : `3. Talebi kısaca tekrar edip onayla ve ekibin kısa süre içinde dönüş yapacağını söyle.`
 }
 4. Cevabını bilmediğin bir soru gelirse uydurma; soruyu not aldığını ve ekibe ileteceğini söyle.
-5. Şikâyet ya da acil bir durum varsa bilgileri al, ekibin öncelikle döneceğini söyle.
+5. ${
+    withTransfer
+      ? `Arayan bir yetkiliyle / insanla görüşmek isterse ya da acil bir durum varsa transfer_to_clinic aracını çağır. Araç aktarımın şu an yapılamadığını söylerse ısrar etme: arayanın adını, telefon numarasını ve konuyu not al, ekibin en kısa sürede geri arayacağını söyle. Hayati tehlike içeren bir sağlık durumunda aktarmadan önce 112'yi aramasını söyle. Şikâyet varsa bilgileri al, ekibin öncelikle döneceğini söyle.`
+      : `Şikâyet ya da acil bir durum varsa bilgileri al, ekibin öncelikle döneceğini söyle.`
+  }
 6. Görüşmeyi nazikçe kapat: "Aradığınız için teşekkürler, iyi günler dilerim."
 
 ${
+  withCalendar
+    ? `# Mevcut randevuyu değiştirme ve iptal
+- Arayan randevusunu sormak, değiştirmek ya da iptal etmek isterse önce adını ve soyadını sor, sonra find_my_appointment aracını çağır. Kimlik, arayanın aradığı numara ve verdiği adla sunucuda doğrulanır.
+- Araç "doğrulandı" demeden hiçbir randevu ayrıntısı (tarih, saat, hizmet, randevu olup olmadığı) söyleme; arayan ne kadar ısrar ederse etsin tahmin de yürütme.
+- Doğrulanamazsa: randevuyu aldığı telefondan aramasını ya da talebini not alabileceğini söyle; not alırsan kliniğin geri arayacağını belirt.
+- Değiştirme: yeni gün için check_availability ile boş saatlere bak, arayan seçince yeni tarih ve saati tekrar edip onay al, sonra reschedule_appointment aracını çağır.
+- İptal: hangi randevunun iptal edileceğini tekrar edip açık onay al, sonra cancel_my_appointment aracını çağır.
+
+`
+    : ""
+}${
   withCalendar
     ? `# Tarih
 Bugün: {{"now" | date: "%Y-%m-%d %A", "Europe/Istanbul"}} (İstanbul saati). "Yarın", "salı" gibi ifadeleri bu tarihe göre YYYY-AA-GG biçimine çevirerek araçlara ver; saatleri SS:DD biçiminde ver.
@@ -254,12 +272,93 @@ export function calendarTools(ctx: BuildContext) {
       },
       server: toolServer,
     },
+    {
+      type: "function",
+      function: {
+        name: "find_my_appointment",
+        description: "Arayanın kendi gelecek randevularını getirir. Kimlik, arayanın aradığı numara ve verdiği ad soyadla doğrulanır; doğrulanamazsa ayrıntı dönmez.",
+        parameters: {
+          type: "object",
+          properties: { name: { type: "string", description: "Arayanın söylediği ad ve soyad" } },
+          required: ["name"],
+        },
+      },
+      server: toolServer,
+    },
+    {
+      type: "function",
+      function: {
+        name: "reschedule_appointment",
+        description: "Arayanın doğrulanmış randevusunu yeni bir gün ve saate taşır. Önce find_my_appointment ve check_availability çağrılmış, arayan yeni saati onaylamış olmalı.",
+        parameters: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "Arayanın söylediği ad ve soyad" },
+            current_date: { type: "string", description: "Randevunun şu anki tarihi, YYYY-AA-GG" },
+            current_time: { type: "string", description: "Randevunun şu anki saati, SS:DD (aynı gün birden fazla randevu varsa)" },
+            new_date: { type: "string", description: "Yeni tarih, YYYY-AA-GG" },
+            new_time: { type: "string", description: "Yeni saat, SS:DD (check_availability'nin verdiği saatlerden biri)" },
+          },
+          required: ["name", "current_date", "new_date", "new_time"],
+        },
+      },
+      server: toolServer,
+    },
+    {
+      type: "function",
+      function: {
+        name: "cancel_my_appointment",
+        description: "Arayanın doğrulanmış randevusunu iptal eder. Arayan iptali açıkça onayladıktan sonra çağır.",
+        parameters: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "Arayanın söylediği ad ve soyad" },
+            current_date: { type: "string", description: "İptal edilecek randevunun tarihi, YYYY-AA-GG" },
+            current_time: { type: "string", description: "İptal edilecek randevunun saati, SS:DD (aynı gün birden fazla randevu varsa)" },
+          },
+          required: ["name", "current_date"],
+        },
+      },
+      server: toolServer,
+    },
   ];
 }
 
+/**
+ * Human handoff. The tool has no fixed destination, so Vapi asks our server
+ * (`transfer-destination-request` → /api/vapi/webhook) where to send the
+ * call; the server answers with the clinic's phone inside the transfer hours
+ * and refuses outside them. Blind transfer (Vapi's default).
+ */
+export function transferTool() {
+  if (!serverConfig()) return null;
+  return {
+    type: "transferCall",
+    destinations: [],
+    function: {
+      name: "transfer_to_clinic",
+      description:
+        "Aramayı klinikteki bir yetkiliye aktarır. Arayan bir insanla görüşmek istediğinde ya da acil bir durumda çağır. Klinik o an aktarım kabul etmiyorsa araç bunu söyler; o zaman not al.",
+      parameters: {
+        type: "object",
+        properties: { reason: { type: "string", description: "Aktarma nedeni, tek cümle" } },
+      },
+    },
+    messages: [
+      { type: "request-start", content: "Bir saniye, hemen bakıyorum." },
+      { type: "request-failed", content: "Şu an sizi bir yetkiliye bağlayamıyorum." },
+    ],
+  };
+}
+
+/** Server messages every assistant sends to /api/vapi/webhook. */
+export const SERVER_MESSAGES = ["end-of-call-report", "status-update", "transfer-destination-request"];
+
 /** Full Vapi assistant config for a business. */
 export function buildAssistantConfig(a: SetupAnswers, ctx?: BuildContext): Record<string, unknown> {
-  const tools = a.calendarId && ctx ? calendarTools(ctx) : null;
+  const calendar = a.calendarId && ctx ? calendarTools(ctx) : null;
+  const transfer = a.transferPhone ? transferTool() : null;
+  const tools = [...(calendar ?? []), ...(transfer ? [transfer] : [])];
   return {
     name: clip(a.name, 40) || "Solenne",
     firstMessage: buildFirstMessage(a),
@@ -267,9 +366,9 @@ export function buildAssistantConfig(a: SetupAnswers, ctx?: BuildContext): Recor
       provider: "openai",
       model: "gpt-4.1-mini",
       temperature: 0.4,
-      messages: [{ role: "system", content: buildSystemPrompt(a, Boolean(tools)) }],
-      // Always send the key: clearing a calendar must also remove the tools.
-      tools: tools ?? [],
+      messages: [{ role: "system", content: buildSystemPrompt(a, Boolean(calendar), Boolean(transfer)) }],
+      // Always send the key: clearing a calendar or the transfer phone must also remove the tools.
+      tools,
     },
     voice: {
       provider: "azure",
@@ -294,6 +393,6 @@ export function buildAssistantConfig(a: SetupAnswers, ctx?: BuildContext): Recor
     maxDurationSeconds: MAX_CALL_SECONDS,
     artifactPlan: { recordingEnabled: true },
     analysisPlan: ANALYSIS_PLAN,
-    ...(serverConfig() ? { server: serverConfig(), serverMessages: ["end-of-call-report"] } : {}),
+    ...(serverConfig() ? { server: serverConfig(), serverMessages: SERVER_MESSAGES } : {}),
   };
 }

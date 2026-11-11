@@ -1,18 +1,17 @@
 import { connection } from "next/server";
-import type { CallFlags, CallRow, Outcome, Turn } from "@/lib/calls";
+import { callClock, formatDuration, waveFor, type CallFlags, type CallKind, type CallRow, type Outcome, type Turn } from "@/lib/calls";
 
 /**
  * Vapi (https://docs.vapi.ai) — server-side helpers (never import from a
- * client component). Every read is scoped to one assistant id: each business
- * has its own assistant, so the cockpit only ever sees its own calls. Without
- * VAPI_API_KEY these return null and pages show a "not connected" state.
+ * client component). Call history lives in our own `calls` table
+ * (lib/call-store.ts), filled by /api/vapi/webhook; this file maps Vapi's
+ * call object to that shape, reads the assistant and places outbound calls.
  */
 const VAPI_API = "https://api.vapi.ai";
 
 export const isVapiConfigured = Boolean(process.env.VAPI_API_KEY);
 
-/** Cache lifetimes in seconds. */
-const CALLS_TTL = 10;
+/** Cache lifetime of assistant config, in seconds. */
 const CONFIG_TTL = 300;
 
 /** Cache tag for one assistant's config — expired with updateTag() after an edit. */
@@ -70,13 +69,13 @@ interface VapiMessage {
   message?: string;
   secondsFromStart?: number;
 }
-interface VapiCall {
+export interface VapiCall {
   id: string;
   type?: string;
   status?: string;
   cost?: number;
   assistantId?: string;
-  createdAt: string;
+  createdAt?: string;
   startedAt?: string;
   endedAt?: string;
   endedReason?: string;
@@ -116,8 +115,6 @@ export interface AssistantInfo {
   phoneNumbers: string[];
 }
 
-const TIME_ZONE = "Europe/Istanbul";
-
 function outcomeOf(c: VapiCall): Outcome {
   const r = c.endedReason ?? "";
   if (c.status && c.status !== "ended") return "resolved";
@@ -151,18 +148,11 @@ function unansweredOf(c: VapiCall): string[] {
   return Array.isArray(v) ? v.filter((q): q is string => typeof q === "string" && q.trim().length > 0).map((q) => q.trim()) : [];
 }
 
-/** Deterministic mini-waveform so each call keeps the same shape between renders. */
-function waveFor(id: string): number[] {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return Array.from({ length: 13 }, (_, i) => 0.3 + (((h >> (i % 24)) ^ (i * 7)) % 7) / 10);
-}
-
-function formatDuration(sec: number) {
-  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
-}
-
-function toRow(c: VapiCall): CallRow {
+/**
+ * Maps a Vapi call to the cockpit's row. `kind` is only known to the caller
+ * for our outbound calls; otherwise it follows the call type.
+ */
+export function toRow(c: VapiCall, kind?: CallKind): CallRow {
   const durationSec =
     c.startedAt && c.endedAt
       ? Math.max(0, Math.round((Date.parse(c.endedAt) - Date.parse(c.startedAt)) / 1000))
@@ -178,7 +168,7 @@ function toRow(c: VapiCall): CallRow {
     }));
 
   const isWeb = c.type === "webCall";
-  const at = new Date(c.startedAt ?? c.createdAt);
+  const at = new Date(c.startedAt ?? c.createdAt ?? Date.now());
   const caller = c.customer?.name || c.customer?.number || (isWeb ? "Web" : "Unknown");
   const summary = c.analysis?.summary ?? "";
 
@@ -187,9 +177,10 @@ function toRow(c: VapiCall): CallRow {
     caller,
     number: c.customer?.number ?? (isWeb ? "web" : "—"),
     agentId: c.assistantId ?? "",
+    kind: kind ?? (isWeb ? "web" : c.type === "outboundPhoneCall" ? "reminder" : "inbound"),
+    endedReason: c.endedReason,
     startedAt: at.toISOString(),
-    time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(at),
-    date: new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", timeZone: TIME_ZONE }).format(at).replace(/\//g, "."),
+    ...callClock(at),
     duration: formatDuration(durationSec),
     durationSec,
     status: c.status ?? "ended",
@@ -207,21 +198,46 @@ function toRow(c: VapiCall): CallRow {
   };
 }
 
-/** Most recent calls of one assistant, newest first — null when Vapi isn't configured or unreachable. */
-export async function getVapiCalls(assistantId: string, limit = 100): Promise<CallRow[] | null> {
-  const params = new URLSearchParams({ limit: String(limit), assistantId });
-  const calls = await vapi<VapiCall[]>(`/call?${params}`, CALLS_TTL);
-  return calls ? calls.map(toRow) : null;
-}
-
-/** One call, uncached (used by the webhook right after a call ends). */
-export async function getVapiCall(id: string): Promise<CallRow | null> {
+/** One call exactly as Vapi returns it, uncached — null when unavailable. */
+export async function fetchVapiCall(id: string): Promise<VapiCall | null> {
   const key = process.env.VAPI_API_KEY;
   if (!key) return null;
   try {
     const res = await fetch(`${VAPI_API}/call/${id}`, { headers: headers(key), cache: "no-store" });
     if (!res.ok) return null;
-    return toRow((await res.json()) as VapiCall);
+    return (await res.json()) as VapiCall;
+  } catch {
+    return null;
+  }
+}
+
+/** One call as a cockpit row, uncached. */
+export async function getVapiCall(id: string, kind?: CallKind): Promise<CallRow | null> {
+  const c = await fetchVapiCall(id);
+  return c ? toRow(c, kind) : null;
+}
+
+/** One assistant's calls as Vapi returns them, uncached (history import). Vapi only serves its plan's window. */
+export async function listVapiCalls(assistantId: string, limit = 1000): Promise<VapiCall[] | null> {
+  const key = process.env.VAPI_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`${VAPI_API}/call?${new URLSearchParams({ assistantId, limit: String(limit) })}`, { headers: headers(key), cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as VapiCall[];
+  } catch {
+    return null;
+  }
+}
+
+/** One assistant's full config as Vapi returns it, uncached (backups). */
+export async function fetchVapiAssistantRaw(id: string): Promise<Record<string, unknown> | null> {
+  const key = process.env.VAPI_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`${VAPI_API}/assistant/${id}`, { headers: headers(key), cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as Record<string, unknown>;
   } catch {
     return null;
   }

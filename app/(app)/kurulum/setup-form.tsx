@@ -25,6 +25,10 @@ export interface SetupDefaults {
   openDays: number[];
   openTime: string;
   closeTime: string;
+  transferPhone: string;
+  transferDays: number[];
+  transferFrom: string;
+  transferTo: string;
   lineNumber: string;
   sipServer: string;
   sipUsername: string;
@@ -77,6 +81,7 @@ export function SetupForm({
   const [name, setName] = useState(defaults?.name ?? "");
   const [collect, setCollect] = useState<string[]>(defaults?.collect ?? []);
   const [openDays, setOpenDays] = useState<number[]>(defaults?.openDays ?? [1, 2, 3, 4, 5, 6]);
+  const [transferDays, setTransferDays] = useState<number[]>(defaults?.transferDays?.length ? defaults.transferDays : [1, 2, 3, 4, 5]);
   const [copied, setCopied] = useState(false);
   const [state, action, pending] = useActionState<SetupState, FormData>(saveSetup, { status: "idle" });
   const sector = getSector(sectorSlug);
@@ -92,6 +97,8 @@ export function SetupForm({
       ? t({ tr: "İşletme adı ve sektör gerekli.", en: "Business name and sector are required." })
       : state.error === "hours"
         ? t({ tr: "Açılış saati kapanıştan önce olmalı.", en: "Opening time must be before closing time." })
+        : state.error === "transfer"
+          ? t({ tr: "Aktarma için geçerli bir telefon numarası, en az bir gün ve başlangıcı bitişten önce olan bir saat aralığı gerekli.", en: "Transfers need a valid phone number, at least one day and a time range that starts before it ends." })
         : state.error === "line-incomplete"
           ? t({ tr: "Telefon hattı için numara, SIP sunucusu ve kullanıcı adının hepsi gerekli (ya da hepsini boş bırakın).", en: "For the phone line, number, SIP server and username are all required (or leave all empty)." })
           : state.error === "line-number"
@@ -281,9 +288,51 @@ export function SetupForm({
           </div>
         </Section>
 
-        {/* 5 · own phone line */}
+        {/* 5 · human handoff */}
+        <Section n={5} title={t({ tr: "Yetkiliye aktarma (isteğe bağlı)", en: "Transfer to a person (optional)" })}>
+          <p className="text-[12.5px] text-muted-foreground">
+            {t({
+              tr: "Arayan bir yetkiliyle görüşmek isterse ya da acil bir durum varsa, asistan aramayı aşağıdaki saatlerde bu numaraya aktarır. Bu saatlerin dışında aktarmaz: not alır ve size e-posta ile haber verir. Numarayı boş bırakırsanız hiç aktarma yapılmaz.",
+              en: "When a caller asks for a person or it's urgent, the assistant transfers the call to this number during the hours below. Outside them it doesn't transfer: it takes a note and emails you. Leave the number empty for no transfers.",
+            })}
+          </p>
+          <Field label={t({ tr: "Klinik telefonu", en: "Clinic phone" })} hint={t({ tr: "Aktarılan aramayı açacak kişinin numarası. Asistanın bağlı olduğu hattan farklı olmalı.", en: "The number of the person who will pick up. It must differ from the line the assistant answers." })}>
+            <input name="transferPhone" type="tel" defaultValue={defaults?.transferPhone} className={inputCls} placeholder="0532 123 45 67" />
+          </Field>
+          <div className="space-y-1.5">
+            <span className="text-[13px] font-medium">{t({ tr: "Aktarma günleri", en: "Transfer days" })}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAYS.map((d) => {
+                const on = transferDays.includes(d.value);
+                return (
+                  <label key={d.value} className={cn("inline-flex w-12 cursor-pointer justify-center rounded-md border py-1.5 text-[12.5px] transition-colors", on ? "border-violet/60 bg-violet-soft text-violet" : "border-border bg-card text-muted-foreground")}>
+                    <input
+                      type="checkbox"
+                      name="transferDays"
+                      value={d.value}
+                      checked={on}
+                      onChange={() => setTransferDays((x) => (on ? x.filter((v) => v !== d.value) : [...x, d.value].sort()))}
+                      className="sr-only"
+                    />
+                    {t(d.label)}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label={t({ tr: "Aktarma başlangıcı", en: "Transfers from" })}>
+              <input type="time" name="transferFrom" defaultValue={defaults?.transferFrom ?? "09:00"} className={inputCls} />
+            </Field>
+            <Field label={t({ tr: "Aktarma bitişi", en: "Transfers until" })}>
+              <input type="time" name="transferTo" defaultValue={defaults?.transferTo ?? "18:00"} className={inputCls} />
+            </Field>
+          </div>
+        </Section>
+
+        {/* 6 · own phone line */}
         <section id="hat" className="scroll-mt-20">
-          <Section n={5} title={t({ tr: "Telefon hattınızı bağlayın (isteğe bağlı)", en: "Connect your phone line (optional)" })}>
+          <Section n={6} title={t({ tr: "Telefon hattınızı bağlayın (isteğe bağlı)", en: "Connect your phone line (optional)" })}>
             <p className="text-[12.5px] text-muted-foreground">
               {t({
                 tr: "Solenne sizin adınıza alınmış bir hat üzerinden çalışır. Netgsm, Verimor gibi bir operatörden aldığınız hattın SIP bilgilerini girin. Ana numaranızı değiştirmeniz gerekmez: cevaplayamadığınız aramaları bu hatta yönlendirebilirsiniz.",

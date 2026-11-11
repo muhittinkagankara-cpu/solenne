@@ -29,6 +29,12 @@ export interface Business {
   monthly_minutes_limit: number;
   suspended_at: string | null;
   usage_warned_month: string | null;
+  /** the clinic's own phone (E.164) calls are transferred to; null = no transfers */
+  transfer_phone: string | null;
+  /** ISO weekdays on which transfers are allowed */
+  transfer_days: number[];
+  transfer_from: string;
+  transfer_to: string;
   updated_at: string;
 }
 

@@ -7,7 +7,7 @@ import { useLang } from "@/components/i18n/language-provider";
 import { PLANS, planById } from "@/lib/plans";
 import { getSector } from "@/lib/sectors";
 import { cn } from "@/lib/utils";
-import { updatePlan, type PlanState } from "./actions";
+import { importVapiHistory, rebuildAssistants, updatePlan, type MaintenanceState, type PlanState } from "./actions";
 
 export interface AdminRow {
   id: string;
@@ -129,6 +129,52 @@ export function AdminView({ rows, pending, totals }: { rows: AdminRow[]; pending
       </section>
 
       <section className="rounded-lg border border-border bg-card/30">
+        <header className="border-b border-border px-3 py-2">
+          <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
+            <Icon name="wrench" className="h-3.5 w-3.5 text-violet" />
+            {t({ tr: "Bakım", en: "Maintenance" })}
+          </h2>
+        </header>
+        <div className="divide-y divide-border/60">
+          <MaintenanceRow
+            action={rebuildAssistants}
+            icon="refresh-cw"
+            title={t({ tr: "Tüm asistanları yeniden kur", en: "Rebuild all assistants" })}
+            body={t({
+              tr: "Her işletmenin asistanını kayıtlı kurulum bilgilerinden yeniden oluşturur; yeni araçlar ve kurallar böyle devreye girer. Önce her asistanın mevcut ayarı veritabanına yedeklenir; yedeği alınamayan asistana dokunulmaz. Limiti dolmuş asistanlar yedeklenir ama yeniden kurulmaz.",
+              en: "Rebuilds every business's assistant from its saved setup, so new tools and rules take effect. Each assistant's current config is backed up to the database first; one whose backup fails is left untouched. Over-limit assistants are backed up but not rebuilt.",
+            })}
+            confirm={t({ tr: "Tüm asistanlar yedeklenip yeniden kurulacak. Devam edilsin mi?", en: "All assistants will be backed up and rebuilt. Continue?" })}
+            button={t({ tr: "Yedekle ve yeniden kur", en: "Back up and rebuild" })}
+            labels={{
+              rebuilt: { tr: "yeniden kuruldu", en: "rebuilt" },
+              backedUp: { tr: "yedeklendi", en: "backed up" },
+              skippedSuspended: { tr: "limit nedeniyle atlandı", en: "skipped (over limit)" },
+              failed: { tr: "başarısız", en: "failed" },
+            }}
+            lang={lang}
+          />
+          <MaintenanceRow
+            action={importVapiHistory}
+            icon="download"
+            title={t({ tr: "Vapi geçmişini içe aktar", en: "Import Vapi history" })}
+            body={t({
+              tr: "Vapi'de hâlâ duran görüşmeleri (yaklaşık son 14 gün) kendi veritabanımıza kopyalar. Tekrar çalıştırmak güvenlidir.",
+              en: "Copies the calls Vapi still holds (roughly the last 14 days) into our own database. Safe to run again.",
+            })}
+            button={t({ tr: "İçe aktar", en: "Import" })}
+            labels={{
+              assistants: { tr: "asistan tarandı", en: "assistants scanned" },
+              inbound: { tr: "gelen arama", en: "inbound calls" },
+              outbound: { tr: "giden arama", en: "outbound calls" },
+              failed: { tr: "başarısız", en: "failed" },
+            }}
+            lang={lang}
+          />
+        </div>
+      </section>
+
+      <section className="rounded-lg border border-border bg-card/30">
         <header className="flex items-center justify-between border-b border-border px-3 py-2">
           <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
             <Icon name="user-plus" className="h-3.5 w-3.5 text-cyan" />
@@ -153,6 +199,60 @@ export function AdminView({ rows, pending, totals }: { rows: AdminRow[]; pending
         )}
       </section>
     </div>
+  );
+}
+
+/** One admin maintenance action with its result counts. */
+function MaintenanceRow({
+  action,
+  icon,
+  title,
+  body,
+  button,
+  confirm,
+  labels,
+  lang,
+}: {
+  action: (prev: MaintenanceState) => Promise<MaintenanceState>;
+  icon: string;
+  title: string;
+  body: string;
+  button: string;
+  /** asked before running, for actions that change live assistants */
+  confirm?: string;
+  labels: Record<string, LL>;
+  lang: "tr" | "en";
+}) {
+  const [state, run, pending] = useActionState<MaintenanceState>(action, { status: "idle" });
+  return (
+    <form
+      action={run}
+      onSubmit={(e) => {
+        if (confirm && !window.confirm(confirm)) e.preventDefault();
+      }}
+      className="flex flex-wrap items-center gap-3 px-3 py-3"
+    >
+      <div className="min-w-0 flex-1 basis-[320px]">
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+          <Icon name={icon} className="h-3.5 w-3.5 text-muted-foreground" />
+          {title}
+        </p>
+        <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{body}</p>
+        {state.counts && (
+          <p className="mt-1 font-mono text-[11.5px] tabular-nums" style={{ color: state.status === "ok" ? "var(--color-booked)" : "var(--color-missed)" }}>
+            {Object.entries(state.counts)
+              .map(([k, v]) => `${v} ${labels[k]?.[lang] ?? k}`)
+              .join(" · ")}
+          </p>
+        )}
+        {state.status === "error" && !state.counts && (
+          <p className="mt-1 text-[11.5px] text-destructive">{lang === "tr" ? "Çalıştırılamadı." : "Couldn't run."}</p>
+        )}
+      </div>
+      <button type="submit" disabled={pending} className="h-8 rounded-md border border-border bg-card px-3 text-[12.5px] font-semibold transition-colors hover:bg-muted disabled:opacity-50">
+        {pending ? "…" : button}
+      </button>
+    </form>
   );
 }
 
